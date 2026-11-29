@@ -1,6 +1,6 @@
 [tools]
 gh = "2.103.3"
-go = "1.27.3"
+go = "1.27.4"
 golangci-lint = "2.15.0"
 node = "26.13.0"
 "npm:skills" = "1.7.1"
