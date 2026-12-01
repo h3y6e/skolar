@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -189,6 +187,34 @@ func TestVerifyGhMetadata(t *testing.T) {
 	})
 }
 
+func TestVerifyGhMetadataAfterUpstreamMoved(t *testing.T) {
+	t.Run("インストール後に上流が進みインストールしたタグが消えたとき、検証は記録されたツリーで検証済みと報告する", func(t *testing.T) {
+		// Arrange
+		work := testutil.InitWorkRepo(t)
+		testutil.Commit(t, work, "v1", map[string]string{"skills/alpha/SKILL.md": "# Alpha v1\n"})
+		testutil.Git(t, work, "tag", "v1.0.0")
+		bareURL := testutil.BareClone(t, work)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		dir := filepath.Join(t.TempDir(), "skills")
+		addSkills(t, "-s", "alpha", "-d", dir, "h3y6e/fixture")
+
+		bare := strings.TrimPrefix(bareURL, "file://")
+
+		testutil.Commit(t, work, "v2", map[string]string{"skills/alpha/SKILL.md": "# Alpha v2\n"})
+		testutil.Git(t, work, "push", "--quiet", bare, "main")
+		testutil.Git(t, bare, "tag", "-d", "v1.0.0")
+		t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
+		// Act
+		rec, err := runVerifyJSON(t, dir)
+
+		// Assert
+		if err != nil || len(rec.Results) != 1 || rec.Results[0].Status != "verified" {
+			t.Errorf("verify = %v, %+v, want alpha verified", err, rec.Results)
+		}
+	})
+}
+
 func metadataLine(t *testing.T, skillMD, key string) string {
 	t.Helper()
 
@@ -249,9 +275,9 @@ func TestVerifySkillFilter(t *testing.T) {
 		orig := cmd.NewUpstreamFuncs
 		cmd.NewUpstreamFuncs = func(ctx context.Context, c *git.Cache) skill.UpstreamFuncs {
 			fns := orig(ctx, c)
-			fns.FetchTree = func(string, string, string) (fs.FS, error) {
+			fns.FetchTrees = func(string, []string) map[string]error {
 				t.Error("verify fetched a skill that -s did not select")
-				return nil, errors.New("unexpected fetch")
+				return nil
 			}
 
 			return fns

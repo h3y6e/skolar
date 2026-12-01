@@ -127,15 +127,15 @@ type UpstreamFuncs struct {
 	// FetchLatest は repoURL の最新の ref を取得する (gh skill の意味論では
 	// 最新のリリース、なければデフォルトブランチ)
 	FetchLatest func(repoURL string) (git.Snapshot, error)
-	// FetchTree は repoURL のツリー treeSHA を読む。ツリーがキャッシュになければ
-	// ref を取得する
-	FetchTree func(repoURL, ref, treeSHA string) (fs.FS, error)
+	// FetchTrees はキャッシュにない repoURL のツリーを SHA でまとめて取得し、
+	// 取得できなかったツリーのエラーを SHA ごとに返す
+	FetchTrees func(repoURL string, treeSHAs []string) map[string]error
+	// ReadTree は取得済みの repoURL のツリー treeSHA を読む
+	ReadTree func(repoURL, treeSHA string) (fs.FS, error)
 }
 
 // NewUpstreamFuncs は c を通して取得する本番用の UpstreamFuncs を返す
 func NewUpstreamFuncs(ctx context.Context, c *git.Cache) UpstreamFuncs {
-	var prefetched onceMap[[2]string, struct{}]
-
 	return UpstreamFuncs{
 		FetchLatest: func(repoURL string) (git.Snapshot, error) {
 			resolved, err := git.ResolveLatest(ctx, repoURL, "")
@@ -145,29 +145,11 @@ func NewUpstreamFuncs(ctx context.Context, c *git.Cache) UpstreamFuncs {
 
 			return c.Fetch(ctx, repoURL, resolved)
 		},
-		FetchTree: func(repoURL, ref, treeSHA string) (fs.FS, error) {
-			tree, err := c.ReadTree(ctx, repoURL, treeSHA)
-			if !errors.Is(err, git.ErrNotCached) {
-				return tree, err
-			}
-
-			if err := prefetched.doErr([2]string{repoURL, ref}, func() error {
-				resolved, err := git.ResolveDefault(ctx, repoURL, ref)
-				if err != nil {
-					return err
-				}
-
-				return c.Prefetch(ctx, repoURL, resolved)
-			}); err != nil {
-				return nil, fmt.Errorf("%s の取得: %w", ref, err)
-			}
-
-			tree, err = c.ReadTree(ctx, repoURL, treeSHA)
-			if errors.Is(err, git.ErrNotCached) {
-				return nil, fmt.Errorf("%s にツリー %s はもうありません", ref, treeSHA)
-			}
-
-			return tree, err
+		FetchTrees: func(repoURL string, treeSHAs []string) map[string]error {
+			return c.FetchTrees(ctx, repoURL, treeSHAs)
+		},
+		ReadTree: func(repoURL, treeSHA string) (fs.FS, error) {
+			return c.ReadTree(ctx, repoURL, treeSHA)
 		},
 	}
 }

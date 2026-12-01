@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -124,16 +126,47 @@ func (c *Cache) Fetch(ctx context.Context, cloneURL string, ref ResolvedRef) (Sn
 	return Snapshot{Ref: ref, FS: t, TreeSHA: t.treeSHA}, nil
 }
 
-// Prefetch はキャッシュにない場合に cloneURL の ref を取得する
-func (c *Cache) Prefetch(ctx context.Context, cloneURL string, ref ResolvedRef) error {
-	r, err := c.repo(ctx, cloneURL, objectFormat(ref.Object))
-	if err != nil {
-		return err
+// FetchTrees はキャッシュにないツリーを cloneURL から SHA で直接取得し、取得できなかった
+// ツリーのエラーを SHA ごとに返す。コミットを介さないので、上流のブランチが進んだ後や
+// タグが消えた後でも到達可能なツリーは取得できる。まとめた取得が失敗した場合は
+// どのツリーが原因かを特定するために 1 つずつ取得する
+func (c *Cache) FetchTrees(ctx context.Context, cloneURL string, treeSHAs []string) map[string]error {
+	errs := map[string]error{}
+
+	var missing []string
+
+	for _, sha := range treeSHAs {
+		_, err := c.ReadTree(ctx, cloneURL, sha)
+		switch {
+		case errors.Is(err, ErrNotCached):
+			if !slices.Contains(missing, sha) {
+				missing = append(missing, sha)
+			}
+		case err != nil:
+			errs[sha] = err
+		}
 	}
 
-	_, err = r.fetch(ctx, cloneURL, ref)
+	if len(missing) == 0 {
+		return errs
+	}
 
-	return err
+	r, err := c.repo(ctx, cloneURL, objectFormat(missing[0]))
+	if err == nil {
+		err = r.fetchObjects(ctx, cloneURL, missing)
+	}
+
+	switch {
+	case err == nil:
+	case len(missing) == 1:
+		errs[missing[0]] = fmt.Errorf("ツリー %s の取得: %w", missing[0], err)
+	default:
+		for _, sha := range missing {
+			maps.Copy(errs, c.FetchTrees(ctx, cloneURL, []string{sha}))
+		}
+	}
+
+	return errs
 }
 
 // ReadTree は cloneURL のツリー treeSHA をキャッシュからオフラインで読み取る
@@ -282,6 +315,28 @@ func (r *repo) fetch(ctx context.Context, cloneURL string, ref ResolvedRef) (str
 	}
 
 	return r.peelTree(local)
+}
+
+// fetchObjects は SHA で指定したオブジェクトを取得し、verify が使うまで gc されないよう
+// refs/skolar/<SHA> に記録する
+func (r *repo) fetchObjects(ctx context.Context, cloneURL string, oids []string) error {
+	unlock, err := lock(ctx, r.gitDir+".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	args := []string{
+		"-C", r.gitDir, "-c", "fetch.unpackLimit=1", "-c", "gc.autoDetach=false",
+		"fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--", cloneURL,
+	}
+	for _, oid := range oids {
+		args = append(args, "+"+oid+":refs/skolar/"+oid)
+	}
+
+	_, err = runGit(ctx, args...)
+
+	return err
 }
 
 func (r *repo) peelTree(object string) (string, error) {

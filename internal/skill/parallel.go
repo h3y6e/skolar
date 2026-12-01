@@ -47,12 +47,3 @@ func (o *onceMap[K, V]) do(key K, f func() (V, error)) (V, error) {
 
 	return g()
 }
-
-func (o *onceMap[K, V]) doErr(key K, f func() error) error {
-	_, err := o.do(key, func() (V, error) {
-		var zero V
-		return zero, f()
-	})
-
-	return err
-}
