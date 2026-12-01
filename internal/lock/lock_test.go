@@ -38,6 +38,8 @@ func TestReadWriteFileRoundTrip(t *testing.T) {
 			"spec-plan": {
 				Source:       "h3y6e/spec-skills",
 				SourceType:   "github",
+				SkillPath:    "skills/plan/SKILL.md",
+				SkillName:    "plan",
 				ComputedHash: "abc123",
 			},
 		},

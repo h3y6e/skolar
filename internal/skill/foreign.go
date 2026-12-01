@@ -18,8 +18,10 @@ import (
 // フロントマターに gh 互換のソースのメタデータがあるものである
 type InstalledSkill struct {
 	Name string
-	Dir  string
-	Meta SourceMetadata
+	// UpstreamName はソースでのスキル名で、ディレクトリ名 Name と異なることがある
+	UpstreamName string
+	Dir          string
+	Meta         SourceMetadata
 }
 
 // ScanInstalledSkills は skillsDir のスキルのうち gh 互換のソースのメタデータを持つものを
@@ -54,10 +56,12 @@ func ScanInstalledSkills(skillsDir string) ([]InstalledSkill, error) {
 			continue
 		}
 
+		upstream, _ := readSkillDir(data, cmp.Or(meta.Path, "."))
 		installed = append(installed, InstalledSkill{
-			Name: entry.Name(),
-			Dir:  dir,
-			Meta: meta,
+			Name:         entry.Name(),
+			UpstreamName: cmp.Or(upstream.name, entry.Name()),
+			Dir:          dir,
+			Meta:         meta,
 		})
 	}
 
@@ -183,10 +187,11 @@ func partitionInstalled(installed []InstalledSkill) ([]UpdateCandidate, map[stri
 			candidates = append(candidates, pinnedCandidate(s))
 		case s.Meta.IsLocal():
 			candidates = append(candidates, UpdateCandidate{
-				SkillName: s.Name,
-				Status:    StatusLocal,
-				Reason:    s.Meta.LocalPath,
-				Foreign:   true,
+				SkillName:    s.Name,
+				UpstreamName: s.UpstreamName,
+				Status:       StatusLocal,
+				Reason:       s.Meta.LocalPath,
+				Foreign:      true,
 			})
 		case s.Meta.Path == "":
 			candidates = append(candidates, failedCandidate(s, "スキルのメタデータに github-path がありません"))
@@ -201,7 +206,7 @@ func partitionInstalled(installed []InstalledSkill) ([]UpdateCandidate, map[stri
 func trackedCandidate(s InstalledSkill) UpdateCandidate {
 	source, _ := OwnerRepoFromURL(s.Meta.RepoURL)
 
-	return UpdateCandidate{SkillName: s.Name, Source: source, CurrentHash: s.Meta.TreeSHA, Foreign: true}
+	return UpdateCandidate{SkillName: s.Name, UpstreamName: s.UpstreamName, Source: source, CurrentHash: s.Meta.TreeSHA, Foreign: true}
 }
 
 func failedCandidate(s InstalledSkill, reason string) UpdateCandidate {
@@ -249,10 +254,10 @@ func resolveRepoCandidates(group []InstalledSkill, fns UpstreamFuncs) []UpdateCa
 
 func resolveTrackedUpstream(s InstalledSkill, repo fs.FS, upstream []DiscoveredSkill) (DiscoveredSkill, error) {
 	if mode, ok := lstat(repo, s.Meta.Path); ok && fs.ValidPath(s.Meta.Path) && (!mode.IsDir() || hasSkillMD(repo, s.Meta.Path)) {
-		return DiscoveredSkill{Name: s.Name, Path: s.Meta.Path, FS: subFS(repo, s.Meta.Path)}, nil
+		return DiscoveredSkill{Name: s.UpstreamName, Path: s.Meta.Path, FS: subFS(repo, s.Meta.Path)}, nil
 	}
 
-	return resolveUpstream(s.Name, s.Meta.Path, upstream)
+	return resolveUpstream(s.UpstreamName, s.Meta.Path, upstream)
 }
 
 func fetchRepo(repoURL string, fns UpstreamFuncs) (git.Snapshot, []DiscoveredSkill, error) {
@@ -305,11 +310,13 @@ func pinnedCandidate(s InstalledSkill) UpdateCandidate {
 	source, _ := OwnerRepoFromURL(s.Meta.RepoURL)
 
 	return UpdateCandidate{
-		SkillName: s.Name,
-		Source:    source,
-		Ref:       s.Meta.Ref,
-		Status:    StatusPinned,
-		Reason:    s.Meta.Pinned,
-		Foreign:   true,
+		SkillName:    s.Name,
+		UpstreamName: s.UpstreamName,
+		Source:       source,
+		Ref:          s.Meta.Ref,
+		Status:       StatusPinned,
+		Path:         s.Meta.Path,
+		Reason:       s.Meta.Pinned,
+		Foreign:      true,
 	}
 }

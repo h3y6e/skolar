@@ -516,7 +516,7 @@ func TestCollectUpdateCandidates(t *testing.T) {
 		})
 
 		entries := map[string]lock.Entry{"a": {Source: "o/r", SourceType: "github", SkillPath: "skills/a/SKILL.md"}}
-		installed := []skill.InstalledSkill{{Name: "b", Meta: skill.SourceMetadata{RepoURL: "https://github.com/o/r", TreeSHA: "t", Path: "skills/b"}}}
+		installed := []skill.InstalledSkill{{Name: "b", UpstreamName: "b", Meta: skill.SourceMetadata{RepoURL: "https://github.com/o/r", TreeSHA: "t", Path: "skills/b"}}}
 		fns := skill.UpstreamFuncs{
 			FetchLatest: func(string) (git.Snapshot, error) {
 				return snapshotOf(t, src, "t", nil), nil

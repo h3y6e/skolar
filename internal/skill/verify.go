@@ -33,7 +33,8 @@ type VerifyResult struct {
 	Source    string       `json:"source"`
 	Files     []string     `json:"files,omitempty"`
 	Reason    string       `json:"reason,omitempty"`
-	// Reinstall は記録どおりにスキルを復元する add の引数である
+	// Reinstall は記録どおりにスキルを復元する add の引数である。add は別名で
+	// インストールできないので、ソースと違う名前のスキルでは空である
 	Reinstall string `json:"-"`
 }
 
@@ -46,7 +47,11 @@ func VerifyLocked(layout lock.Layout, entries map[string]lock.Entry, cloneFn Clo
 
 	return parallelMap(slices.Sorted(maps.Keys(entries)), func(name string) VerifyResult {
 		entry := entries[name]
-		result := VerifyResult{SkillName: name, Source: entry.Source, Status: VerifyVerified, Reinstall: SourceInput(entry)}
+
+		result := VerifyResult{SkillName: name, Source: entry.Source, Status: VerifyVerified}
+		if entry.UpstreamName(name) == name {
+			result.Reinstall = SourceInput(entry)
+		}
 
 		hash, err := ComputeHash(os.DirFS(layout.SkillDir(name)))
 		switch {
@@ -70,7 +75,7 @@ func VerifyLocked(layout lock.Layout, entries map[string]lock.Entry, cloneFn Clo
 }
 
 func verifyLockedOnline(name string, entry lock.Entry, installed string, upstream []DiscoveredSkill) (VerifyStatus, []string, string) {
-	up, err := resolveUpstream(name, recordedDir(entry), upstream)
+	up, err := resolveUpstream(entry.UpstreamName(name), recordedDir(entry), upstream)
 	if err != nil {
 		return VerifyUnverifiable, nil, err.Error()
 	}
@@ -102,7 +107,11 @@ func VerifyTracked(installed []InstalledSkill, fns UpstreamFuncs) []VerifyResult
 	return parallelMap(installed, func(s InstalledSkill) VerifyResult {
 		source, _ := OwnerRepoFromURL(s.Meta.RepoURL)
 
-		result := VerifyResult{SkillName: s.Name, Source: source, Reinstall: FormatSourceInput(source, s.Meta.Pinned)}
+		result := VerifyResult{SkillName: s.Name, Source: source}
+		if s.UpstreamName == s.Name {
+			result.Reinstall = FormatSourceInput(source, s.Meta.Pinned)
+		}
+
 		switch {
 		case s.Meta.IsLocal():
 			result.Status, result.Reason = VerifyLocal, s.Meta.LocalPath

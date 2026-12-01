@@ -311,6 +311,32 @@ func TestVerifyFix(t *testing.T) {
 	})
 }
 
+func TestVerifyFixRenamed(t *testing.T) {
+	t.Run("ソースと違う名前のディレクトリにある gh 形式のスキルが変更されたとき、fix はディレクトリ名で add しない", func(t *testing.T) {
+		// Arrange
+		bareURL := initBareRepoWithTwoTags(t)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		dir := filepath.Join(t.TempDir(), "skills")
+		addSkills(t, "-s", "alpha", "-d", dir, "h3y6e/fixture")
+
+		if err := os.Rename(filepath.Join(dir, "alpha"), filepath.Join(dir, "fixture-alpha")); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(dir, "fixture-alpha", "extra.md"), []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		out, err := runSkills(t, "verify", "-d", dir)
+
+		// Assert
+		if err == nil || !strings.Contains(out, "fixture-alpha: 変更あり (extra.md)") || strings.Contains(out, "-s fixture-alpha") {
+			t.Errorf("verify = %v, %q, want fixture-alpha modified without a fix that adds fixture-alpha", err, out)
+		}
+	})
+}
+
 func TestVerifyLockfileExcludedFiles(t *testing.T) {
 	t.Parallel()
 	bareURL := testutil.BareRepo(t, map[string]string{

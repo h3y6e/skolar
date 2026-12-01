@@ -34,12 +34,14 @@ const (
 // UpdateCandidate はインストール済みスキルまたはまだインストールされていない
 // 上流スキル (StatusNew) の更新状態を表す
 type UpdateCandidate struct {
-	SkillName   string
-	Source      string
-	Ref         string
-	CurrentHash string
-	LatestHash  string
-	Status      Status
+	SkillName string
+	// UpstreamName はソースでのスキル名で、インストールした名前 SkillName と異なることがある
+	UpstreamName string
+	Source       string
+	Ref          string
+	CurrentHash  string
+	LatestHash   string
+	Status       Status
 	// Upstream は update がインストールする内容をメタデータ込みで保持する
 	Upstream fs.FS
 	// Path はスキルが解決された上流のディレクトリで、リポジトリからの相対パスである
@@ -82,15 +84,16 @@ func ResolveUpdateCandidates(entries map[string]lock.Entry, upstream []Discovere
 	for name, entry := range entries {
 		reinstall = SourceInput(entry)
 		candidate := UpdateCandidate{
-			SkillName:   name,
-			Source:      entry.Source,
-			Ref:         entry.Ref,
-			CurrentHash: entry.ComputedHash,
+			SkillName:    name,
+			UpstreamName: entry.UpstreamName(name),
+			Source:       entry.Source,
+			Ref:          entry.Ref,
+			CurrentHash:  entry.ComputedHash,
 		}
 
 		recorded := recordedDir(entry)
 
-		up, err := resolveUpstream(name, recorded, upstream)
+		up, err := resolveUpstream(candidate.UpstreamName, recorded, upstream)
 		switch {
 		case errors.Is(err, errRemoved):
 			candidate.Status, candidate.PreviousPath = StatusRemoved, recorded
@@ -136,7 +139,7 @@ func changeStatus(recorded, current string, changed bool) (Status, string) {
 func newCandidates(installed []UpdateCandidate, upstream []DiscoveredSkill, reinstall string) []UpdateCandidate {
 	names, paths := map[string]bool{}, map[string]bool{}
 	for _, c := range installed {
-		names[c.SkillName], paths[c.Path] = true, true
+		names[c.UpstreamName], paths[c.Path] = true, true
 	}
 
 	var news []UpdateCandidate
@@ -148,13 +151,14 @@ func newCandidates(installed []UpdateCandidate, upstream []DiscoveredSkill, rein
 
 		names[s.Name] = true
 		news = append(news, UpdateCandidate{
-			SkillName: s.Name,
-			Source:    installed[0].Source,
-			Ref:       installed[0].Ref,
-			Status:    StatusNew,
-			Path:      s.Path,
-			Reinstall: reinstall,
-			Foreign:   installed[0].Foreign,
+			SkillName:    s.Name,
+			UpstreamName: s.Name,
+			Source:       installed[0].Source,
+			Ref:          installed[0].Ref,
+			Status:       StatusNew,
+			Path:         s.Path,
+			Reinstall:    reinstall,
+			Foreign:      installed[0].Foreign,
 		})
 	}
 
@@ -189,7 +193,8 @@ func resolveUpstream(name, recorded string, upstream []DiscoveredSkill) (Discove
 	return DiscoveredSkill{}, fmt.Errorf("上流に候補が複数あります: %s", strings.Join(paths, ", "))
 }
 
-// FilterCandidates は filter が選ぶ名前の候補だけを返す。filter が空なら全件を返す
+// FilterCandidates は filter がインストールした名前かソースでの名前で選ぶ候補だけを返す。
+// filter が空なら全件を返す
 func FilterCandidates(candidates []UpdateCandidate, filter []string) []UpdateCandidate {
 	if len(filter) == 0 {
 		return candidates
@@ -198,7 +203,7 @@ func FilterCandidates(candidates []UpdateCandidate, filter []string) []UpdateCan
 	var result []UpdateCandidate
 
 	for _, c := range candidates {
-		if Selected(filter, c.SkillName) {
+		if Selected(filter, c.SkillName) || Selected(filter, c.UpstreamName) {
 			result = append(result, c)
 		}
 	}
@@ -264,11 +269,13 @@ func CollectUpdateCandidates(
 }
 
 func dropInstalledNews(candidates []UpdateCandidate) []UpdateCandidate {
-	installed := map[string]bool{}
+	dirs, names, paths := map[string]bool{}, map[[2]string]bool{}, map[[2]string]bool{}
 
 	for _, c := range candidates {
 		if c.Status != StatusNew {
-			installed[c.SkillName] = true
+			dirs[c.SkillName] = true
+			names[[2]string{c.Source, c.UpstreamName}] = true
+			paths[[2]string{c.Source, c.Path}] = c.Path != ""
 		}
 	}
 
@@ -276,7 +283,8 @@ func dropInstalledNews(candidates []UpdateCandidate) []UpdateCandidate {
 
 	return slices.DeleteFunc(candidates, func(c UpdateCandidate) bool {
 		key := [2]string{c.Source, c.SkillName}
-		drop := c.Status == StatusNew && (installed[c.SkillName] || listed[key])
+		installed := dirs[c.SkillName] || names[key] || paths[[2]string{c.Source, c.Path}]
+		drop := c.Status == StatusNew && (installed || listed[key])
 		listed[key] = listed[key] || c.Status == StatusNew
 
 		return drop
@@ -300,12 +308,13 @@ func resolveSourceCandidates(source string, group map[string]lock.Entry, cloneFn
 	candidates := make([]UpdateCandidate, 0, len(group))
 	for name, entry := range group {
 		candidates = append(candidates, UpdateCandidate{
-			SkillName:   name,
-			Source:      entry.Source,
-			Ref:         entry.Ref,
-			CurrentHash: entry.ComputedHash,
-			Status:      StatusCheckFailed,
-			Reason:      err.Error(),
+			SkillName:    name,
+			UpstreamName: entry.UpstreamName(name),
+			Source:       entry.Source,
+			Ref:          entry.Ref,
+			CurrentHash:  entry.ComputedHash,
+			Status:       StatusCheckFailed,
+			Reason:       err.Error(),
 		})
 	}
 
