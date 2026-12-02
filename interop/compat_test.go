@@ -200,7 +200,7 @@ func TestVercelFormat(t *testing.T) {
 		vercel, own := t.TempDir(), t.TempDir()
 		vercelAdd(t, vercel)
 
-		if err := os.WriteFile(filepath.Join(own, "skills-lock.json"), []byte(`{"version":1,"skills":{}}`), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(own, "skills-lock.json"), []byte(`{"version":2,"skills":{}}`), 0o644); err != nil {
 			t.Fatal(err)
 		}
 
@@ -245,6 +245,42 @@ func TestVercelFormat(t *testing.T) {
 		}
 
 		assertSameFiles(t, installed, snapshot(t, own))
+	})
+}
+
+func TestVercelAlternating(t *testing.T) {
+	t.Run("交互の操作: vercel と skolar が同じプロジェクトで update、remove、add、install を交互に行うと、ロックファイルとファイルは vercel だけで操作したプロジェクトと一致する", func(t *testing.T) {
+		// Arrange
+		own, twin := t.TempDir(), t.TempDir()
+		vercelAdd(t, own, "--copy")
+		vercelAdd(t, twin, "--copy")
+		installed := snapshot(t, own)
+		old := strings.Fields(run(t, own, "git", "ls-remote", fixtureURL, "refs/tags/v1.0.0"))[0]
+		editLock(t, own, func(entries map[string]map[string]any) {
+			entries["alpha"]["commit"] = old
+			entries["alpha"]["computedHash"] = "stale"
+		})
+
+		// Act & Assert
+		run(t, own, skolar, "update", "-y")
+		assertSameFiles(t, installed, snapshot(t, own))
+
+		run(t, own, skolar, "remove", "-y", "beta")
+		run(t, twin, "skills", "remove", "beta", "-y")
+		assertSameFiles(t, snapshot(t, twin), snapshot(t, own))
+
+		run(t, own, skolar, "add", fixtureURL, "-s", "beta", "-y")
+		run(t, twin, "skills", "add", fixtureURL, "--skill", "beta", "--agent", "universal", "--full-depth", "-y")
+		assertSameFiles(t, snapshot(t, twin), snapshot(t, own))
+
+		before := snapshot(t, own)
+		if err := os.RemoveAll(filepath.Join(own, ".agents")); err != nil {
+			t.Fatal(err)
+		}
+
+		run(t, own, "skills", "install")
+		run(t, own, "skills", "update", "-p", "-y")
+		assertSameFiles(t, before, snapshot(t, own))
 	})
 }
 
