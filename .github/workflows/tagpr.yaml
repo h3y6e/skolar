@@ -53,7 +53,7 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: jdx/packslip@7b32cd29a9240927882ee18b3db1dcfd8e0328b4 # v1.7.0
+      - uses: jdx/packslip@9d5b1c469ba90d26b6dbd0a0162e84a95da524d5 # v1.11.5
         with:
           tag: ${{ needs.tagpr.outputs.tag }}
           artifacts: dist/skolar_*.tar.gz dist/skolar_*.zip
