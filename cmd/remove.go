@@ -87,11 +87,13 @@ func runRemove(cmd *cobra.Command, patterns []string, opts removeOptions) error 
 		return nil
 	}
 
-	for _, name := range skillNames {
-		delete(inv.lockFile.Skills, name)
-	}
+	if err := skill.UpdateLock(inv.layout, func(f *lock.File) error {
+		for _, name := range skillNames {
+			delete(f.Skills, name)
+		}
 
-	if err := lock.WriteFile(inv.layout.LockPath(), inv.lockFile); err != nil {
+		return nil
+	}); err != nil {
 		return fmt.Errorf("ロックファイルの書き込み: %w", err)
 	}
 

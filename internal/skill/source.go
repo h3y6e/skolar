@@ -66,7 +66,8 @@ func parseLocation(location string) (lock.SourceType, string, string, error) {
 	case "http", "https", "ssh":
 		return parseURLLocation(location, u)
 	case "file":
-		return lock.SourceLocal, location, location, nil
+		// vercel-labs/skills は file:// を直接の git URL として扱う
+		return lock.SourceGit, location, location, nil
 	}
 
 	return "", "", "", fmt.Errorf("ソース %q の解析: 未対応の形式です", location)

@@ -44,6 +44,8 @@ type UpdateCandidate struct {
 	Status       Status
 	// Upstream は update がインストールする内容をメタデータ込みで保持する
 	Upstream fs.FS
+	// Commit は Upstream を取得したコミットで、ロックファイルの commit に記録する
+	Commit string
 	// Path はスキルが解決された上流のディレクトリで、リポジトリからの相対パスである。
 	// 固定されたスキルは上流を解決しないので、記録されたディレクトリになる
 	Path string
@@ -63,8 +65,8 @@ func (c UpdateCandidate) Applicable() bool {
 	return c.Status == StatusUpdateAvailable || c.Status == StatusMoved
 }
 
-// CloneFunc はソースの ref 時点のファイルを返す
-type CloneFunc func(source string) (fs.FS, error)
+// CloneFunc はソースの ref 時点のファイルとコミットを返す
+type CloneFunc func(source string) (git.Snapshot, error)
 
 // SkippedEntry は未対応のソース種別のためスキップしたロックファイルのエントリである
 type SkippedEntry struct {
@@ -293,11 +295,13 @@ func dropInstalledNews(candidates []UpdateCandidate) []UpdateCandidate {
 }
 
 func resolveSourceCandidates(source string, group map[string]lock.Entry, cloneFn CloneFunc) []UpdateCandidate {
-	repo, upstream, err := cloneAndDiscover(source, cloneFn)
+	snap, upstream, err := cloneAndDiscover(source, cloneFn)
 	if err == nil {
 		candidates := ResolveUpdateCandidates(group, upstream)
 		for i, c := range candidates {
-			if c.Status == StatusRemoved && c.PreviousPath != "" && hasSkillMD(repo, c.PreviousPath) {
+			candidates[i].Commit = snap.Commit
+
+			if c.Status == StatusRemoved && c.PreviousPath != "" && hasSkillMD(snap.FS, c.PreviousPath) {
 				candidates[i].Status = StatusCheckFailed
 				candidates[i].Reason = fmt.Sprintf("上流の %s/SKILL.md は有効なスキルではありません", c.PreviousPath)
 			}
@@ -322,18 +326,18 @@ func resolveSourceCandidates(source string, group map[string]lock.Entry, cloneFn
 	return candidates
 }
 
-func cloneAndDiscover(source string, cloneFn CloneFunc) (fs.FS, []DiscoveredSkill, error) {
-	repo, err := cloneFn(source)
+func cloneAndDiscover(source string, cloneFn CloneFunc) (git.Snapshot, []DiscoveredSkill, error) {
+	snap, err := cloneFn(source)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s の取得: %w", source, err)
+		return git.Snapshot{}, nil, fmt.Errorf("%s の取得: %w", source, err)
 	}
 
-	upstream, err := DiscoverSkills(repo)
+	upstream, err := DiscoverSkills(snap.FS)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s のスキルの探索: %w", source, err)
+		return git.Snapshot{}, nil, fmt.Errorf("%s のスキルの探索: %w", source, err)
 	}
 
-	return repo, upstream, nil
+	return snap, upstream, nil
 }
 
 func hasSkillMD(repo fs.FS, dir string) bool {
@@ -345,15 +349,15 @@ func hasSkillMD(repo fs.FS, dir string) bool {
 // NewCloneFunc は vercel-labs/skills と同じように c を通してソースをチェックアウトする
 // CloneFunc を返す
 func NewCloneFunc(ctx context.Context, c *git.Cache) CloneFunc {
-	return func(source string) (fs.FS, error) {
+	return func(source string) (git.Snapshot, error) {
 		ref, err := ParseSource(source)
 		if err != nil {
-			return nil, err
+			return git.Snapshot{}, err
 		}
 
 		resolved, err := git.ResolveDefault(ctx, ref.CloneURL, ref.Ref)
 		if err != nil {
-			return nil, err
+			return git.Snapshot{}, err
 		}
 
 		return c.Checkout(ctx, ref.CloneURL, resolved)

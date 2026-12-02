@@ -1,0 +1,174 @@
+package lock_test
+
+import (
+	"bytes"
+	_ "embed"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/h3y6e/skolar/internal/lock"
+)
+
+// v2-skills-lock.json は vercel-labs/skills v1.10.0 の stringifyLock と同じ処理で書いた
+//
+//go:embed testdata/v2-skills-lock.json
+var v2Fixture []byte
+
+func writeFixture(t *testing.T, data []byte) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), lock.FileName)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	return path
+}
+
+func TestVercelV2Compat(t *testing.T) {
+	t.Parallel()
+
+	t.Run("vercel-labs/skills v1.10.0 が書いたロックファイルを読んで書き戻すとき、内容はバイト単位で変わらない", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		path := writeFixture(t, v2Fixture)
+
+		// Act
+		err := lock.Update(path, func(*lock.File) error { return nil })
+		// Assert
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got, _ := os.ReadFile(path); !bytes.Equal(got, v2Fixture) {
+			t.Errorf("書き戻した内容が異なる:\n%s", got)
+		}
+	})
+
+	t.Run("ローカルのソースを読むとき、ロックファイルのディレクトリからの絶対パスになる", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		path := writeFixture(t, v2Fixture)
+
+		// Act
+		f, err := lock.ReadFile(path)
+
+		// Assert
+		if want := filepath.Join(filepath.Dir(path), "vendor", "skills"); err != nil || f.Skills["local"].Source != want {
+			t.Errorf("source = %q, %v, want %q", f.Skills["local"].Source, err, want)
+		}
+	})
+
+	t.Run("バージョンが未知のとき、読み込みは失敗する", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		path := writeFixture(t, []byte(`{"version":3,"skills":{}}`))
+
+		// Act
+		_, err := lock.ReadFile(path)
+
+		// Assert
+		if err == nil {
+			t.Error("ReadFile() error = nil, want unsupported version")
+		}
+	})
+}
+
+func TestWriteFileSymlink(t *testing.T) {
+	t.Parallel()
+
+	t.Run("ロックファイルがリンクのとき、書き込みはリンクを残してリンク先を書き換える", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		target := writeFixture(t, []byte(`{"version":2,"skills":{}}`))
+		link := filepath.Join(t.TempDir(), lock.FileName)
+
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		err := lock.Update(link, func(f *lock.File) error {
+			f.Skills["a"] = lock.Entry{Source: "o/r", SourceType: lock.SourceGitHub, ComputedHash: "h"}
+			return nil
+		})
+		// Assert
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Errorf("Lstat(link) = %v, %v, want a symlink", info, err)
+		}
+
+		if f, err := lock.ReadFile(target); err != nil || f.Skills["a"].Source != "o/r" {
+			t.Errorf("target = %+v, %v, want entry a", f, err)
+		}
+	})
+}
+
+func TestUpdateMutex(t *testing.T) {
+	t.Parallel()
+
+	t.Run("別のプロセスがミューテックスを持つとき、更新は解放を待ってから書き込む", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		path := writeFixture(t, []byte(`{"version":2,"skills":{}}`))
+		mutex := path + ".lock"
+
+		if err := os.WriteFile(mutex, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		released := time.Now().Add(200 * time.Millisecond)
+
+		go func() {
+			time.Sleep(time.Until(released))
+
+			_ = os.Remove(mutex)
+		}()
+
+		// Act
+		err := lock.Update(path, func(*lock.File) error { return nil })
+
+		// Assert
+		if err != nil || time.Now().Before(released) {
+			t.Errorf("Update() = %v, finished before the mutex was released: %v", err, time.Now().Before(released))
+		}
+
+		if _, err := os.Stat(mutex); !os.IsNotExist(err) {
+			t.Errorf("mutex remains: %v", err)
+		}
+	})
+
+	t.Run("ミューテックスがクラッシュしたプロセスの残したものとき、更新はそれを外して書き込む", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		path := writeFixture(t, []byte(`{"version":2,"skills":{}}`))
+		mutex := path + ".lock"
+
+		if err := os.WriteFile(mutex, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		old := time.Now().Add(-time.Minute)
+		if err := os.Chtimes(mutex, old, old); err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		err := lock.Update(path, func(*lock.File) error { return nil })
+		// Assert
+		if err != nil {
+			t.Errorf("Update() = %v, want the stale mutex broken", err)
+		}
+	})
+}

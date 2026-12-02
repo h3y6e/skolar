@@ -128,7 +128,7 @@ func TestRemove(t *testing.T) {
 		dirA := filepath.Join(rootDir, ".agents", "skills")
 
 		lockData := []byte(`{
-		  "version": 1,
+		  "version": 2,
 		  "skills": {
 		    "beta": {
 		      "source": "h3y6e/spec-skills",
@@ -161,7 +161,7 @@ func TestRemove(t *testing.T) {
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
 		lf := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"alpha": {Source: "h3y6e/spec-skills", SourceType: "github", ComputedHash: "abc123"},
 			},
@@ -219,7 +219,7 @@ func TestRemove(t *testing.T) {
 		}
 
 		lf := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"beta": {Source: "h3y6e/spec-skills", SourceType: "github", ComputedHash: "abc123"},
 			},

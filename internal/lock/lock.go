@@ -2,12 +2,16 @@
 package lock
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 )
 
 // FileName は標準のロックファイル名である (vercel-labs/skills と互換)
@@ -16,10 +20,14 @@ const FileName = "skills-lock.json"
 // DefaultDir はロックファイルが記録するスキルディレクトリである
 const DefaultDir = ".agents/skills"
 
+// Version は skolar が書くロックファイルのバージョンである。vercel-labs/skills v1.10.0 の v2 で、
+// computedHash の計算方式が v1 と異なる
+const Version = 2
+
 // File はロックファイルの内容を表す
 type File struct {
-	Version int              `json:"version"`
-	Skills  map[string]Entry `json:"skills"`
+	Version int
+	Skills  map[string]Entry
 }
 
 // SourceType はスキルのインストール元リポジトリの種類である
@@ -40,14 +48,20 @@ func (t SourceType) Supported() bool {
 
 // Entry はロックファイル内の単一のスキルを表す
 type Entry struct {
-	Source     string     `json:"source"`
-	Ref        string     `json:"ref,omitempty"`
-	SourceType SourceType `json:"sourceType"`
-	SkillPath  string     `json:"skillPath,omitempty"`
+	Source     string
+	Ref        string
+	SourceType SourceType
+	SkillPath  string
 	// SkillName は vercel-labs/skills の add --rename で別名でインストールしたスキルの
 	// ソースでの名前である。キーはインストールした名前になる
-	SkillName    string `json:"skillName,omitempty"`
-	ComputedHash string `json:"computedHash"`
+	SkillName string
+	// Commit はスキルの内容を取得した git のコミットである。vercel-labs/skills の install は
+	// ref の先端でなくこのコミットから復元する
+	Commit       string
+	ComputedHash string
+	// Extra は skolar が扱わないフィールドである。vercel-labs/skills が書いたものを
+	// そのまま書き戻す
+	Extra map[string]any
 }
 
 // UpstreamName はキー installed でインストールされたスキルのソースでの名前を返す
@@ -55,43 +69,147 @@ func (e Entry) UpstreamName(installed string) string {
 	return cmp.Or(e.SkillName, installed)
 }
 
-// ReadFile は path のロックファイルを読む
+var knownFields = []string{"source", "ref", "sourceType", "skillPath", "skillName", "commit", "computedHash"}
+
+// UnmarshalJSON はエントリを読み、skolar が扱わないフィールドを Extra に残す
+func (e *Entry) UnmarshalJSON(data []byte) error {
+	var fields map[string]any
+	if err := decode(data, &fields); err != nil {
+		return err
+	}
+
+	str := func(key string) string { v, _ := fields[key].(string); return v }
+
+	*e = Entry{
+		Source:       str("source"),
+		Ref:          str("ref"),
+		SourceType:   SourceType(str("sourceType")),
+		SkillPath:    str("skillPath"),
+		SkillName:    str("skillName"),
+		Commit:       str("commit"),
+		ComputedHash: str("computedHash"),
+	}
+
+	maps.DeleteFunc(fields, func(key string, _ any) bool { return slices.Contains(knownFields, key) })
+
+	if len(fields) > 0 {
+		e.Extra = fields
+	}
+
+	return nil
+}
+
+func (e Entry) fields() map[string]any {
+	fields := maps.Clone(e.Extra)
+	if fields == nil {
+		fields = map[string]any{}
+	}
+
+	fields["source"] = e.Source
+	fields["sourceType"] = e.SourceType
+	fields["computedHash"] = e.ComputedHash
+
+	for key, value := range map[string]string{"ref": e.Ref, "skillPath": e.SkillPath, "skillName": e.SkillName, "commit": e.Commit} {
+		if value != "" {
+			fields[key] = value
+		}
+	}
+
+	return fields
+}
+
+func decode(data []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+
+	return d.Decode(v)
+}
+
+// ReadFile は path のロックファイルを読む。v1 の computedHash は移行していない
 func ReadFile(path string) (File, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return File{}, fmt.Errorf("ロックファイル %q の読み取り: %w", path, err)
 	}
 
-	var file File
-	if err := json.Unmarshal(data, &file); err != nil {
+	var raw struct {
+		Version *int             `json:"version"`
+		Skills  map[string]Entry `json:"skills"`
+	}
+	if err := decode(data, &raw); err != nil {
 		return File{}, fmt.Errorf("ロックファイル %q のデコード: %w", path, err)
 	}
 
-	if file.Skills == nil {
-		file.Skills = map[string]Entry{}
+	switch {
+	case raw.Version == nil || raw.Skills == nil:
+		return File{}, fmt.Errorf("ロックファイル %q に version と skills がありません", path)
+	case *raw.Version != 1 && *raw.Version != Version:
+		return File{}, fmt.Errorf("ロックファイル %q のバージョン %d には対応していません (%d まで)", path, *raw.Version, Version)
 	}
 
-	return file, nil
+	for name, e := range raw.Skills {
+		if e.SourceType == SourceLocal && !filepath.IsAbs(e.Source) {
+			e.Source = filepath.Join(filepath.Dir(path), filepath.FromSlash(e.Source))
+			raw.Skills[name] = e
+		}
+	}
+
+	return File{Version: *raw.Version, Skills: raw.Skills}, nil
 }
 
-// WriteFile はロックファイルをアトミックに書き込む
-func WriteFile(path string, file File) error {
-	if file.Skills == nil {
-		file.Skills = map[string]Entry{}
+// portableSource は vercel-labs/skills と同じくローカルのソースをロックファイルからの
+// 相対パスにする。ReadFile は絶対パスに戻す
+func portableSource(source, lockDir string) string {
+	abs, err := filepath.Abs(lockDir)
+	if err != nil {
+		return filepath.ToSlash(source)
 	}
 
-	data, err := json.MarshalIndent(file, "", "  ")
-	if err != nil {
+	rel, err := filepath.Rel(abs, source)
+	switch {
+	case err != nil:
+		return filepath.ToSlash(source)
+	case rel == ".":
+		return "."
+	case rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)):
+		return filepath.ToSlash(rel)
+	}
+
+	return "./" + filepath.ToSlash(rel)
+}
+
+// WriteFile はロックファイルを vercel-labs/skills と同じ形でアトミックに書き込む。
+// キーはすべての階層でソートし、path がリンクならリンク先を置き換える
+func WriteFile(path string, file File) error {
+	skills := make(map[string]any, len(file.Skills))
+	for name, e := range file.Skills {
+		if e.SourceType == SourceLocal {
+			e.Source = portableSource(e.Source, filepath.Dir(path))
+		}
+
+		skills[name] = e.fields()
+	}
+
+	var buf bytes.Buffer
+
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+
+	if err := enc.Encode(map[string]any{"version": file.Version, "skills": skills}); err != nil {
 		return fmt.Errorf("ロックファイル %q のエンコード: %w", path, err)
 	}
 
-	data = append(data, '\n')
+	target, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		target = path
+	}
 
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return fmt.Errorf("ロックファイル %q の親ディレクトリの作成: %w", path, err)
 	}
 
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".skills-lock-*.json")
+	tmp, err := os.CreateTemp(filepath.Dir(target), ".skills-lock-*.json")
 	if err != nil {
 		return fmt.Errorf("%q の一時ロックファイルの作成: %w", path, err)
 	}
@@ -103,7 +221,7 @@ func WriteFile(path string, file File) error {
 		return errors.Join(fmt.Errorf("%q の一時ロックファイルの chmod: %w", path, err), tmp.Close())
 	}
 
-	if _, err := tmp.Write(data); err != nil {
+	if _, err := tmp.Write(buf.Bytes()); err != nil {
 		return errors.Join(fmt.Errorf("%q の一時ロックファイルの書き込み: %w", path, err), tmp.Close())
 	}
 
@@ -111,7 +229,7 @@ func WriteFile(path string, file File) error {
 		return fmt.Errorf("%q の一時ロックファイルのクローズ: %w", path, err)
 	}
 
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := os.Rename(tmpName, target); err != nil {
 		return fmt.Errorf("ロックファイル %q の置換: %w", path, err)
 	}
 
@@ -160,12 +278,12 @@ func (l Layout) UsesLockfile() bool {
 // 使わない場合やまだ存在しない場合は空のものを返す
 func (l Layout) ReadLockFile() (File, error) {
 	if !l.UsesLockfile() {
-		return File{Version: 1, Skills: map[string]Entry{}}, nil
+		return File{Version: Version, Skills: map[string]Entry{}}, nil
 	}
 
 	f, err := ReadFile(l.LockPath())
 	if errors.Is(err, os.ErrNotExist) {
-		return File{Version: 1, Skills: map[string]Entry{}}, nil
+		return File{Version: Version, Skills: map[string]Entry{}}, nil
 	}
 
 	return f, err

@@ -220,7 +220,7 @@ func applyUpdates(inv inventory, candidates []skill.UpdateCandidate, apply []int
 	}
 
 	if len(locked) > 0 {
-		if err := skill.ApplyCandidateUpdates(inv.lockFile, locked, inv.layout); err != nil {
+		if err := skill.ApplyCandidateUpdates(locked, inv.layout); err != nil {
 			return err
 		}
 	}
