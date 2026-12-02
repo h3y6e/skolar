@@ -78,6 +78,14 @@ func (e *Entry) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	for _, key := range knownFields {
+		if v, ok := fields[key]; ok {
+			if _, isString := v.(string); !isString {
+				return fmt.Errorf("%s が文字列ではありません", key)
+			}
+		}
+	}
+
 	str := func(key string) string { v, _ := fields[key].(string); return v }
 
 	*e = Entry{

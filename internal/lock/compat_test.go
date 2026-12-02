@@ -93,6 +93,21 @@ func TestVercelV2Compat(t *testing.T) {
 		}
 	})
 
+	t.Run("skolar が扱うフィールドが文字列でないとき、読み込みは失敗する", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		path := writeFixture(t, []byte(`{"version":2,"skills":{"a":{"computedHash":"h","ref":null,"source":"o/r","sourceType":"github"}}}`))
+
+		// Act
+		_, err := lock.ReadFile(path)
+
+		// Assert
+		if err == nil {
+			t.Error("ReadFile() error = nil, want ref rejected")
+		}
+	})
+
 	t.Run("バージョンが未知のとき、読み込みは失敗する", func(t *testing.T) {
 		t.Parallel()
 
