@@ -2,6 +2,7 @@
 package lock
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,11 +40,19 @@ func (t SourceType) Supported() bool {
 
 // Entry はロックファイル内の単一のスキルを表す
 type Entry struct {
-	Source       string     `json:"source"`
-	Ref          string     `json:"ref,omitempty"`
-	SourceType   SourceType `json:"sourceType"`
-	SkillPath    string     `json:"skillPath,omitempty"`
-	ComputedHash string     `json:"computedHash"`
+	Source     string     `json:"source"`
+	Ref        string     `json:"ref,omitempty"`
+	SourceType SourceType `json:"sourceType"`
+	SkillPath  string     `json:"skillPath,omitempty"`
+	// SkillName は vercel-labs/skills の add --rename で別名でインストールしたスキルの
+	// ソースでの名前である。キーはインストールした名前になる
+	SkillName    string `json:"skillName,omitempty"`
+	ComputedHash string `json:"computedHash"`
+}
+
+// UpstreamName はキー installed でインストールされたスキルのソースでの名前を返す
+func (e Entry) UpstreamName(installed string) string {
+	return cmp.Or(e.SkillName, installed)
 }
 
 // ReadFile は path のロックファイルを読む

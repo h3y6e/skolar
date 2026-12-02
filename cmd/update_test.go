@@ -815,3 +815,92 @@ func TestUpdateIntegration(t *testing.T) {
 		}
 	})
 }
+
+func TestUpdateRenamed(t *testing.T) {
+	t.Run("add --rename で別名のロックファイルのエントリがあるとき、ほかのスキルの削除と更新の後も skillName が残り、別名のスキルはソースのスキルで更新される", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		bareURL := testutil.BareRepo(t, map[string]string{
+			"skills/alpha/SKILL.md": "# Alpha v2\n",
+			"skills/beta/SKILL.md":  "# Beta\n",
+		})
+		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
+		testutil.WriteFiles(t, skillsDir, map[string]string{"my-alpha/SKILL.md": "# Alpha v1\n", "beta/SKILL.md": "# Beta\n"})
+		lockPath := lock.FilePath(skillsDir)
+		testutil.WriteFiles(t, filepath.Dir(lockPath), map[string]string{lock.FileName: `{
+  "version": 1,
+  "skills": {
+    "beta": {"source": "` + bareURL + `", "sourceType": "git", "computedHash": "beta-hash"},
+    "my-alpha": {"source": "` + bareURL + `", "sourceType": "git", "skillName": "alpha", "computedHash": "stale"}
+  }
+}
+`})
+
+		// Act
+		_, removeErr := runSkills(t, "remove", "-y", "-d", skillsDir, "beta")
+		names := updatedNames(t, "update", "--json", "-y", "-d", skillsDir)
+
+		// Assert
+		if removeErr != nil {
+			t.Fatal(removeErr)
+		}
+
+		if !slices.Equal(names, []string{"beta", "my-alpha"}) {
+			t.Errorf("update results = %v, want my-alpha updated and only beta new", names)
+		}
+
+		data, err := os.ReadFile(filepath.Join(skillsDir, "my-alpha", "SKILL.md"))
+		if err != nil || string(data) != "# Alpha v2\n" {
+			t.Errorf("my-alpha/SKILL.md = %q, %v, want upstream alpha", data, err)
+		}
+
+		lf, err := lock.ReadFile(lockPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := lf.Skills["my-alpha"]; got.SkillName != "alpha" || got.SkillPath != "skills/alpha/SKILL.md" {
+			t.Errorf("my-alpha entry = %+v, want skillName alpha at skills/alpha", got)
+		}
+	})
+
+	t.Run("gh 形式のスキルがソースと違う名前のディレクトリにあるとき、更新はそれを未インストールと数えず -s のソースでの名前で選ぶ", func(t *testing.T) {
+		// Arrange
+		bareURL := initBareRepoWithTwoTags(t)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		skillsDir := filepath.Join(t.TempDir(), "skills")
+
+		if _, err := runSkills(t, "add", "-y", "-s", "alpha", "-d", skillsDir, "h3y6e/fixture"); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := runSkills(t, "add", "-y", "-s", "beta", "-d", skillsDir, "h3y6e/fixture#v1.0.0"); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, name := range []string{"alpha", "beta"} {
+			if err := os.Rename(filepath.Join(skillsDir, name), filepath.Join(skillsDir, "fixture-"+name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		// Act
+		all := updatedNames(t, "update", "--dry-run", "--json", "-d", skillsDir)
+		selected := updatedNames(t, "update", "--dry-run", "--json", "-s", "alpha", "-d", skillsDir)
+		text, err := runSkills(t, "update", "--dry-run", "-d", skillsDir)
+
+		// Assert
+		if !slices.Equal(all, []string{"fixture-alpha", "fixture-beta"}) {
+			t.Errorf("update results = %v, want only the renamed skills", all)
+		}
+
+		if !slices.Equal(selected, []string{"fixture-alpha"}) {
+			t.Errorf("update -s alpha results = %v, want fixture-alpha", selected)
+		}
+
+		if err != nil || strings.Contains(text, "未インストール") {
+			t.Errorf("update = %v, %q, want no uninstalled skills or hint", err, text)
+		}
+	})
+}

@@ -159,9 +159,10 @@ func TestCollectTrackedUpdateCandidates(t *testing.T) {
 
 	installed := func(name, repoURL, treeSHA, path string) skill.InstalledSkill {
 		return skill.InstalledSkill{
-			Name: name,
-			Dir:  filepath.Join("dir", name),
-			Meta: skill.SourceMetadata{RepoURL: repoURL, Ref: "refs/tags/v1.0.0", TreeSHA: treeSHA, Path: path},
+			Name:         name,
+			UpstreamName: name,
+			Dir:          filepath.Join("dir", name),
+			Meta:         skill.SourceMetadata{RepoURL: repoURL, Ref: "refs/tags/v1.0.0", TreeSHA: treeSHA, Path: path},
 		}
 	}
 
@@ -435,9 +436,10 @@ func TestCollectTrackedUpdateCandidates(t *testing.T) {
 
 		// Arrange
 		local := skill.InstalledSkill{
-			Name: "mine",
-			Dir:  filepath.Join("dir", "mine"),
-			Meta: skill.SourceMetadata{LocalPath: "/home/user/skills/mine"},
+			Name:         "mine",
+			UpstreamName: "mine",
+			Dir:          filepath.Join("dir", "mine"),
+			Meta:         skill.SourceMetadata{LocalPath: "/home/user/skills/mine"},
 		}
 		fns := skill.UpstreamFuncs{
 			FetchLatest: func(string) (git.Snapshot, error) {
