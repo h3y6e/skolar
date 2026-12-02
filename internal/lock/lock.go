@@ -122,7 +122,15 @@ func decode(data []byte, v any) error {
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
 
-	return d.Decode(v)
+	if err := d.Decode(v); err != nil {
+		return err
+	}
+
+	if d.More() {
+		return errors.New("JSON の値の後にデータがあります")
+	}
+
+	return nil
 }
 
 // ReadFile は path のロックファイルを読む。v1 の computedHash は移行していない

@@ -78,6 +78,21 @@ func TestVercelV2Compat(t *testing.T) {
 		}
 	})
 
+	t.Run("JSON の後に余分なデータがあるとき、読み込みは失敗する", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		path := writeFixture(t, []byte(`{"version":2,"skills":{}}{"version":2,"skills":{}}`))
+
+		// Act
+		_, err := lock.ReadFile(path)
+
+		// Assert
+		if err == nil {
+			t.Error("ReadFile() error = nil, want trailing data rejected")
+		}
+	})
+
 	t.Run("バージョンが未知のとき、読み込みは失敗する", func(t *testing.T) {
 		t.Parallel()
 
