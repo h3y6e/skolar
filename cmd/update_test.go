@@ -868,7 +868,7 @@ func TestUpdateRenamed(t *testing.T) {
 	t.Run("gh 形式のスキルがソースと違う名前のディレクトリにあるとき、更新はそれを未インストールと数えず -s のソースでの名前で選ぶ", func(t *testing.T) {
 		// Arrange
 		bareURL := initBareRepoWithTwoTags(t)
-		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v2.0.0")
 		skillsDir := filepath.Join(t.TempDir(), "skills")
 
 		if _, err := runSkills(t, "add", "-y", "-s", "alpha", "-d", skillsDir, "h3y6e/fixture"); err != nil {

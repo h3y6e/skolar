@@ -106,7 +106,7 @@ func TestVerifyLockfile(t *testing.T) {
 
 func TestVerifyGhMetadata(t *testing.T) {
 	bareURL := initBareRepoWithTwoTags(t)
-	stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+	stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v2.0.0")
 
 	t.Run("gh 形式のスキルが未変更のとき、検証は検証済みと報告する", func(t *testing.T) {
 		// Arrange
@@ -218,7 +218,7 @@ func TestVerifyGhMetadataAfterUpstreamMoved(t *testing.T) {
 		testutil.Commit(t, work, "v1", map[string]string{"skills/alpha/SKILL.md": "# Alpha v1\n"})
 		testutil.Git(t, work, "tag", "v1.0.0")
 		bareURL := testutil.BareClone(t, work)
-		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v1.0.0")
 		dir := filepath.Join(t.TempDir(), "skills")
 		addSkills(t, "-s", "alpha", "-d", dir, "h3y6e/fixture")
 
@@ -286,7 +286,7 @@ func TestVerifySkillFilter(t *testing.T) {
 	t.Run("-s でロックファイルのスキルを選んだとき、検証は gh 形式のスキルを取得しない", func(t *testing.T) {
 		// Arrange
 		bareURL := initBareRepoWithTwoTags(t)
-		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v2.0.0")
 		dir := filepath.Join(t.TempDir(), ".agents", "skills")
 		addSkills(t, "-s", "beta", "-d", dir, "h3y6e/fixture")
 
@@ -328,7 +328,7 @@ func TestVerifyFix(t *testing.T) {
 	t.Run("固定された gh 形式のスキルが変更されたとき、fix は固定したバージョンで再インストールする", func(t *testing.T) {
 		// Arrange
 		bareURL := initBareRepoWithTwoTags(t)
-		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v2.0.0")
 		dir := filepath.Join(t.TempDir(), "skills")
 		addSkills(t, "-s", "alpha", "-d", dir, "h3y6e/fixture#v1.0.0")
 
@@ -365,7 +365,7 @@ func TestVerifyRenamed(t *testing.T) {
 	t.Run("ソースと違う名前のディレクトリにある gh 形式のスキルが変更されたとき、fix はディレクトリ名で add しない", func(t *testing.T) {
 		// Arrange
 		bareURL := initBareRepoWithTwoTags(t)
-		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v2.0.0")
 		dir := filepath.Join(t.TempDir(), "skills")
 		addSkills(t, "-s", "alpha", "-d", dir, "h3y6e/fixture")
 
@@ -389,7 +389,7 @@ func TestVerifyRenamed(t *testing.T) {
 	t.Run("ソースと違う名前のディレクトリにある gh 形式のスキルを上流の名前で選ぶとき、検証はそのスキルを検証する", func(t *testing.T) {
 		// Arrange
 		bareURL := initBareRepoWithTwoTags(t)
-		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v2.0.0")
 		dir := filepath.Join(t.TempDir(), "skills")
 		addSkills(t, "-s", "alpha", "-d", dir, "h3y6e/fixture")
 

@@ -100,12 +100,17 @@ func runAdd(cmd *cobra.Command, source string, opts addOptions) error {
 }
 
 func fetchSource(ctx context.Context, cache *git.Cache, ref skill.SourceRef, tracked bool) (git.Snapshot, error) {
-	resolve := git.ResolveDefault
+	var (
+		resolved git.ResolvedRef
+		err      error
+	)
+
 	if tracked {
-		resolve = git.ResolveLatest
+		resolved, err = skill.ResolveLatest(ctx, ref.CanonicalSource, ref.CloneURL, ref.Ref)
+	} else {
+		resolved, err = git.ResolveDefault(ctx, ref.CloneURL, ref.Ref)
 	}
 
-	resolved, err := resolve(ctx, ref.CloneURL, ref.Ref)
 	if err != nil {
 		return git.Snapshot{}, fmt.Errorf("%s の ref の解決: %w", ref.CanonicalSource, err)
 	}
