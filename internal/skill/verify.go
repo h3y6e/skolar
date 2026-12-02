@@ -97,8 +97,18 @@ func verifyLockedOnline(name string, entry lock.Entry, installed string, upstrea
 }
 
 // VerifyTracked は gh 形式の各スキルをそのメタデータが記録する上流のツリーと比較する。
-// ツリーはキャッシュにない限り github-ref で取得する
+// キャッシュにないツリーはリポジトリごとにまとめて SHA で取得する
 func VerifyTracked(installed []InstalledSkill, fns UpstreamFuncs) []VerifyResult {
+	trees := map[string][]string{}
+
+	for _, s := range installed {
+		if !s.Meta.IsLocal() && s.Meta.Path != "" {
+			trees[s.Meta.RepoURL] = append(trees[s.Meta.RepoURL], s.Meta.TreeSHA)
+		}
+	}
+
+	var fetched onceMap[string, map[string]error]
+
 	return parallelMap(installed, func(s InstalledSkill) VerifyResult {
 		source, _ := OwnerRepoFromURL(s.Meta.RepoURL)
 
@@ -109,15 +119,22 @@ func VerifyTracked(installed []InstalledSkill, fns UpstreamFuncs) []VerifyResult
 		case s.Meta.Path == "":
 			result.Status, result.Reason = VerifyUnverifiable, "スキルのメタデータに github-path がありません"
 		default:
-			result.Status, result.Files, result.Reason = verifyTracked(s, fns)
+			errs, _ := fetched.do(s.Meta.RepoURL, func() (map[string]error, error) {
+				return fns.FetchTrees(s.Meta.RepoURL, trees[s.Meta.RepoURL]), nil
+			})
+			result.Status, result.Files, result.Reason = verifyTracked(s, fns, errs[s.Meta.TreeSHA])
 		}
 
 		return result
 	})
 }
 
-func verifyTracked(s InstalledSkill, fns UpstreamFuncs) (VerifyStatus, []string, string) {
-	tree, err := fns.FetchTree(s.Meta.RepoURL, s.Meta.Ref, s.Meta.TreeSHA)
+func verifyTracked(s InstalledSkill, fns UpstreamFuncs, fetchErr error) (VerifyStatus, []string, string) {
+	if fetchErr != nil {
+		return VerifyUnverifiable, nil, fetchErr.Error()
+	}
+
+	tree, err := fns.ReadTree(s.Meta.RepoURL, s.Meta.TreeSHA)
 	if err != nil {
 		return VerifyUnverifiable, nil, err.Error()
 	}

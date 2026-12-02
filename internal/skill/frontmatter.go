@@ -3,6 +3,8 @@ package skill
 import (
 	"bytes"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -19,6 +21,9 @@ type SourceMetadata struct {
 	Path      string // metadata.github-path。例: "skills/foo"
 	Pinned    string // metadata.github-pinned (空なら固定なし)
 	LocalPath string // metadata.local-path
+	// Extra は skolar が扱わない github- のキーである。gh 2.106 の github-repo-id のように
+	// gh が書き、gh skill update が読むので、update で書き換えるときもそのまま残す。add は残さない
+	Extra map[string]any
 }
 
 // IsGitHub はスキルが GitHub リポジトリからインストールされたかを返す
@@ -44,7 +49,24 @@ func ParseSourceMetadata(content string) (SourceMetadata, error) {
 		Path:      stringValue(meta, "github-path"),
 		Pinned:    stringValue(meta, "github-pinned"),
 		LocalPath: stringValue(meta, "local-path"),
+		Extra:     extraKeys(meta),
 	}, nil
+}
+
+func extraKeys(meta map[string]any) map[string]any {
+	var extra map[string]any
+
+	for key, value := range meta {
+		if strings.HasPrefix(key, "github-") && !slices.Contains(managedKeys, key) {
+			if extra == nil {
+				extra = map[string]any{}
+			}
+
+			extra[key] = value
+		}
+	}
+
+	return extra
 }
 
 // InjectSourceMetadata は gh 互換のソースのメタデータを SKILL.md の内容にマージし、
@@ -64,33 +86,43 @@ func InjectSourceMetadata(content string, m SourceMetadata) (string, error) {
 		meta = make(map[string]any)
 	}
 
-	// 古い gh が書いた旧形式のキー
-	delete(meta, "github-owner")
-	delete(meta, "github-sha")
-
-	if m.IsGitHub() {
-		delete(meta, "local-path")
-		meta["github-repo"] = m.RepoURL
-		meta["github-ref"] = m.Ref
-		meta["github-tree-sha"] = m.TreeSHA
-
-		meta["github-path"] = m.Path
-		if m.Pinned != "" {
-			meta["github-pinned"] = m.Pinned
-		} else {
-			delete(meta, "github-pinned")
-		}
-	} else if m.IsLocal() {
-		for _, key := range []string{"github-repo", "github-ref", "github-tree-sha", "github-path", "github-pinned"} {
-			delete(meta, key)
-		}
-
-		meta["local-path"] = m.LocalPath
-	}
-
+	maps.DeleteFunc(meta, func(key string, _ any) bool { return isSourceKey(key) })
+	maps.Copy(meta, m.keys())
 	raw["metadata"] = meta
 
 	return serializeFrontmatter(raw, body)
+}
+
+// managedKeys は skolar が書くキーと、古い gh が書いた旧形式のキー (github-owner、github-sha) である
+var managedKeys = []string{"github-repo", "github-ref", "github-tree-sha", "github-path", "github-pinned", "github-owner", "github-sha"}
+
+func (m SourceMetadata) keys() map[string]any {
+	switch {
+	case m.IsGitHub():
+		keys := maps.Clone(m.Extra)
+		if keys == nil {
+			keys = map[string]any{}
+		}
+
+		keys["github-repo"] = m.RepoURL
+		keys["github-ref"] = m.Ref
+		keys["github-tree-sha"] = m.TreeSHA
+
+		keys["github-path"] = m.Path
+		if m.Pinned != "" {
+			keys["github-pinned"] = m.Pinned
+		}
+
+		return keys
+	case m.IsLocal():
+		return map[string]any{"local-path": m.LocalPath}
+	}
+
+	return nil
+}
+
+func isSourceKey(key string) bool {
+	return strings.HasPrefix(key, "github-") || key == "local-path"
 }
 
 func stringValue(meta map[string]any, key string) string {

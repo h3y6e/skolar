@@ -437,6 +437,61 @@ func TestReadTree(t *testing.T) {
 	})
 }
 
+func TestFetchTrees(t *testing.T) {
+	t.Parallel()
+
+	t.Run("ツリーがブランチの先端にもタグにもないとき、取得はツリーを SHA で取得して読めるようにする", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		repo := initTaggedRepo(t)
+		bare := strings.TrimPrefix(repo, "file://")
+		old := strings.TrimSpace(testutil.Git(t, bare, "rev-parse", "v1.0.0:skills/my-skill"))
+		testutil.Git(t, bare, "tag", "-d", "v1.0.0")
+		cache := newCache(t)
+
+		// Act
+		errs := cache.FetchTrees(t.Context(), repo, []string{old})
+
+		// Assert
+		if len(errs) != 0 {
+			t.Fatalf("FetchTrees() = %v, want no errors", errs)
+		}
+
+		tree, err := cache.ReadTree(t.Context(), repo, old)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if data, err := fs.ReadFile(tree, "SKILL.md"); err != nil || string(data) != "# v1.0.0\n" {
+			t.Errorf("SKILL.md = %q, %v, want v1.0.0", data, err)
+		}
+	})
+
+	t.Run("上流にないツリーが混ざっているとき、取得はほかのツリーを取得しそのツリーだけを失敗として返す", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		repo := initTaggedRepo(t)
+		bare := strings.TrimPrefix(repo, "file://")
+		present := strings.TrimSpace(testutil.Git(t, bare, "rev-parse", "feature/install:skills/my-skill"))
+		missing := strings.Repeat("0", 40)
+		cache := newCache(t)
+
+		// Act
+		errs := cache.FetchTrees(t.Context(), repo, []string{present, missing})
+
+		// Assert
+		if len(errs) != 1 || errs[missing] == nil {
+			t.Errorf("FetchTrees() = %v, want only %s to fail", errs, missing)
+		}
+
+		if _, err := cache.ReadTree(t.Context(), repo, present); err != nil {
+			t.Errorf("ReadTree(present) error = %v", err)
+		}
+	})
+}
+
 func TestFetchUntrustedInput(t *testing.T) {
 	t.Parallel()
 

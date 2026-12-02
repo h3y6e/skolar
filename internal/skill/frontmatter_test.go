@@ -1,6 +1,7 @@
 package skill_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -348,7 +349,7 @@ func TestInjectSourceMetadata(t *testing.T) {
 			t.Fatalf("ParseSourceMetadata() error = %v", err)
 		}
 
-		if got != githubMeta {
+		if !reflect.DeepEqual(got, githubMeta) {
 			t.Errorf("round-trip = %+v, want %+v", got, githubMeta)
 		}
 	})

@@ -28,9 +28,13 @@ func TestVerifyTrackedRootSkill(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		cache := newCache(t)
 		fns := skill.UpstreamFuncs{
-			FetchTree: func(_, _, tree string) (fs.FS, error) {
-				return newCache(t).ReadTree(t.Context(), repo, tree)
+			FetchTrees: func(_ string, trees []string) map[string]error {
+				return cache.FetchTrees(t.Context(), repo, trees)
+			},
+			ReadTree: func(_, tree string) (fs.FS, error) {
+				return cache.ReadTree(t.Context(), repo, tree)
 			},
 		}
 
