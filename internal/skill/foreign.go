@@ -217,6 +217,8 @@ func resolveRepoCandidates(group []InstalledSkill, fns UpstreamFuncs) []UpdateCa
 
 	currentID := sync.OnceValues(func() (string, error) { return fns.RepoID(repoURL) })
 
+	refused := false
+
 	candidates := make([]UpdateCandidate, 0, len(group))
 	for _, s := range group {
 		candidate := trackedCandidate(s)
@@ -225,6 +227,7 @@ func resolveRepoCandidates(group []InstalledSkill, fns UpstreamFuncs) []UpdateCa
 		if reason := checkRepoID(s, currentID); reason != "" {
 			candidate.Status, candidate.Reason = StatusCheckFailed, reason
 			candidates = append(candidates, candidate)
+			refused = true
 
 			continue
 		}
@@ -243,6 +246,10 @@ func resolveRepoCandidates(group []InstalledSkill, fns UpstreamFuncs) []UpdateCa
 	}
 
 	sortCandidates(candidates)
+
+	if refused {
+		return candidates
+	}
 
 	return append(candidates, newCandidates(candidates, upstream, candidates[0].Source)...)
 }

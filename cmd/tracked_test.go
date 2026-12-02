@@ -470,7 +470,7 @@ func TestUpdateRepoID(t *testing.T) {
 		return skillsDir, skillMD
 	}
 
-	t.Run("記録された github-repo-id が現在のリポジトリと違うとき、更新はスキルを変えず理由を表示する", func(t *testing.T) {
+	t.Run("記録された github-repo-id が現在のリポジトリと違うとき、更新はスキルを変えず理由を表示し、そのリポジトリのスキルを未インストールとして勧めない", func(t *testing.T) {
 		// Arrange
 		skillsDir, skillMD := setup(t, "1", "2")
 		before, _ := os.ReadFile(skillMD)
@@ -481,6 +481,10 @@ func TestUpdateRepoID(t *testing.T) {
 		// Assert
 		if err == nil || !strings.Contains(out, "h3y6e/fixture はインストールしたリポジトリではありません (github-repo-id 1、現在は 2)") {
 			t.Errorf("update = %v, %q, want a refusal naming the repository IDs", err, out)
+		}
+
+		if strings.Contains(out, "未インストール") {
+			t.Errorf("update suggested skills of the refused repository: %q", out)
 		}
 
 		if after, _ := os.ReadFile(skillMD); string(after) != string(before) {
