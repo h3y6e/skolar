@@ -137,7 +137,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 		}
 
 		lockData := []byte(`{
-		  "version": 1,
+		  "version": 2,
 		  "skills": {
 		    "alpha": {
 		      "source": ` + strconv.Quote(bareURL) + `,
@@ -326,7 +326,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 		lockPath := lock.FilePath(skillsDir)
 
 		lf := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"alpha": {
 					Source:       bareURLWithRefs,
@@ -449,7 +449,7 @@ func TestUpdateApply(t *testing.T) {
 		testutil.WriteFiles(t, skillsDir, map[string]string{"beta/SKILL.md": "# Beta\n"})
 
 		lf := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"alpha": {Source: bareURL, SourceType: "git", ComputedHash: "stale-hash-alpha"},
 				"beta":  {Source: bareURL, SourceType: "git", ComputedHash: "stale-hash-beta"},
@@ -506,7 +506,7 @@ func TestUpdateApply(t *testing.T) {
 		testutil.WriteFiles(t, skillsDir, map[string]string{"alpha/SKILL.md": "# Alpha v1\n"})
 
 		lf := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"alpha": {Source: bareURL, SourceType: "git", ComputedHash: "stale-hash"},
 			},
@@ -556,7 +556,7 @@ func TestUpdateApply(t *testing.T) {
 		testutil.WriteFiles(t, skillsDir, map[string]string{"beta/SKILL.md": "# Beta old\n"})
 
 		lf := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"alpha": {Source: bareURL, SourceType: "git", ComputedHash: "stale-alpha"},
 				"beta":  {Source: bareURL, SourceType: "git", ComputedHash: "stale-beta"},
@@ -671,7 +671,7 @@ func TestUpdateIntegration(t *testing.T) {
 		testutil.WriteFiles(t, skillsDir, map[string]string{"alpha/SKILL.md": "# Alpha\n", "beta/SKILL.md": "# Beta\n"})
 
 		lf := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"alpha": {Source: bareURL, SourceType: "git", SkillPath: "skills/alpha/SKILL.md", ComputedHash: "some-hash"},
 				"beta":  {Source: bareURL, SourceType: "git", SkillPath: "skills/beta/SKILL.md", ComputedHash: "some-hash"},
@@ -720,7 +720,7 @@ func TestUpdateIntegration(t *testing.T) {
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 		testutil.WriteFiles(t, skillsDir, map[string]string{"alpha/SKILL.md": "# Alpha\n", "beta/SKILL.md": "# Copied\n"})
 
-		lf := lock.File{Version: 1, Skills: map[string]lock.Entry{
+		lf := lock.File{Version: lock.Version, Skills: map[string]lock.Entry{
 			"alpha": {Source: bareURL, Ref: "main", SourceType: "git", SkillPath: "skills/alpha/SKILL.md", ComputedHash: "stale"},
 		}}
 		if err := lock.WriteFile(lock.FilePath(skillsDir), lf); err != nil {
@@ -767,7 +767,7 @@ func TestUpdateIntegration(t *testing.T) {
 		testutil.WriteFiles(t, skillsDir, map[string]string{"beta/SKILL.md": "# Beta v1\n"})
 
 		lf := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"alpha": {Source: bareURL, SourceType: "git", ComputedHash: "stale-a"},
 				"beta":  {Source: bareURL, SourceType: "git", ComputedHash: "stale-b"},

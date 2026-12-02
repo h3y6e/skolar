@@ -29,6 +29,8 @@ type Snapshot struct {
 	// TreeSHA はリポジトリ相対ディレクトリの git ツリー SHA を返す。
 	// ルートは "." である
 	TreeSHA func(dir string) (string, error)
+	// Commit は Ref が指すコミットの SHA である
+	Commit string
 }
 
 // Cache は実行をまたいでリモートリポジトリのオブジェクトを保持する。リモートごとに
@@ -68,25 +70,30 @@ func (c *Cache) Close() error {
 // Checkout は cloneURL の ref を git checkout が書き出すとおりに読み取る。
 // .gitattributes と core.autocrlf の指定に従って改行コードの変換とフィルタを適用し、
 // キャッシュにない場合は ref を取得する
-func (c *Cache) Checkout(ctx context.Context, cloneURL string, ref ResolvedRef) (fs.FS, error) {
+func (c *Cache) Checkout(ctx context.Context, cloneURL string, ref ResolvedRef) (Snapshot, error) {
 	r, err := c.repo(ctx, cloneURL, objectFormat(ref.Object))
 	if err != nil {
-		return nil, err
+		return Snapshot{}, err
 	}
 
-	tree, err := r.fetch(ctx, cloneURL, ref)
+	commit, err := r.fetch(ctx, cloneURL, ref)
 	if err != nil {
-		return nil, err
+		return Snapshot{}, err
+	}
+
+	tree, err := r.peelTree(commit)
+	if err != nil {
+		return Snapshot{}, err
 	}
 
 	dir, err := os.MkdirTemp("", "skolar-checkout-*")
 	if err != nil {
-		return nil, err
+		return Snapshot{}, err
 	}
 
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, errors.Join(err, os.RemoveAll(dir))
+		return Snapshot{}, errors.Join(err, os.RemoveAll(dir))
 	}
 
 	c.mu.Lock()
@@ -96,17 +103,17 @@ func (c *Cache) Checkout(ctx context.Context, cloneURL string, ref ResolvedRef) 
 	// 並行するチェックアウトがリポジトリの index.lock を取り合わないよう専用のインデックスを使う
 	restore, err := gitCommand(ctx, "--git-dir", r.gitDir, "--work-tree", dir, "restore", "--source", tree, "--worktree", "--", ":/")
 	if err != nil {
-		return nil, err
+		return Snapshot{}, err
 	}
 
 	restore.Env = append(restore.Env, "GIT_INDEX_FILE="+dir+".index")
 	defer os.Remove(dir + ".index")
 
 	if out, err := restore.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("git restore: %w\n%s", err, out)
+		return Snapshot{}, fmt.Errorf("git restore: %w\n%s", err, out)
 	}
 
-	return root.FS(), nil
+	return Snapshot{Ref: ref, FS: root.FS(), Commit: commit}, nil
 }
 
 // Fetch は cloneURL の ref を読み取る。キャッシュになければ先に取得する
@@ -116,14 +123,19 @@ func (c *Cache) Fetch(ctx context.Context, cloneURL string, ref ResolvedRef) (Sn
 		return Snapshot{}, err
 	}
 
-	tree, err := r.fetch(ctx, cloneURL, ref)
+	commit, err := r.fetch(ctx, cloneURL, ref)
+	if err != nil {
+		return Snapshot{}, err
+	}
+
+	tree, err := r.peelTree(commit)
 	if err != nil {
 		return Snapshot{}, err
 	}
 
 	t := r.tree(tree)
 
-	return Snapshot{Ref: ref, FS: t, TreeSHA: t.treeSHA}, nil
+	return Snapshot{Ref: ref, FS: t, TreeSHA: t.treeSHA, Commit: commit}, nil
 }
 
 // FetchTrees はキャッシュにないツリーを cloneURL から SHA で直接取得し、取得できなかった
@@ -291,8 +303,8 @@ func (r *repo) fetch(ctx context.Context, cloneURL string, ref ResolvedRef) (str
 	defer unlock()
 
 	if isObjectID(ref.Object) {
-		if tree, err := r.peelTree(ref.Object); err == nil {
-			return tree, nil
+		if commit, err := r.peelCommit(ref.Object); err == nil {
+			return commit, nil
 		}
 	}
 
@@ -314,7 +326,7 @@ func (r *repo) fetch(ctx context.Context, cloneURL string, ref ResolvedRef) (str
 		return "", err
 	}
 
-	return r.peelTree(local)
+	return r.peelCommit(local)
 }
 
 // fetchObjects は SHA で指定したオブジェクトを取得し、verify が使うまで gc されないよう
@@ -339,15 +351,20 @@ func (r *repo) fetchObjects(ctx context.Context, cloneURL string, oids []string)
 	return err
 }
 
-func (r *repo) peelTree(object string) (string, error) {
-	if _, err := r.info(object + "^{commit}"); err != nil {
-		return "", err
-	}
-
+func (r *repo) peelCommit(object string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	oid, _, err := r.requestLocked("info", object+"^{tree}")
+	oid, _, err := r.requestLocked("info", object+"^{commit}")
+
+	return oid, err
+}
+
+func (r *repo) peelTree(commit string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	oid, _, err := r.requestLocked("info", commit+"^{tree}")
 
 	return oid, err
 }

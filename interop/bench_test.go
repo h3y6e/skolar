@@ -55,7 +55,7 @@ func BenchmarkInstall(b *testing.B) {
 			b.Helper()
 
 			project := b.TempDir()
-			if err := os.WriteFile(filepath.Join(project, "skills-lock.json"), []byte(`{"version":1,"skills":{}}`), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(project, "skills-lock.json"), []byte(`{"version":2,"skills":{}}`), 0o644); err != nil {
 				b.Fatal(err)
 			}
 

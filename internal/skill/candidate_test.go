@@ -216,8 +216,15 @@ func TestFilterCandidates(t *testing.T) {
 	})
 }
 
-func collectLocked(entries map[string]lock.Entry, cloneFn skill.CloneFunc) ([]skill.UpdateCandidate, []skill.SkippedEntry) {
-	return skill.CollectUpdateCandidates(entries, nil, cloneFn, skill.UpstreamFuncs{}, func(int, int) {})
+func collectLocked(entries map[string]lock.Entry, cloneFn func(string) (fs.FS, error)) ([]skill.UpdateCandidate, []skill.SkippedEntry) {
+	return skill.CollectUpdateCandidates(entries, nil, cloneFS(cloneFn), skill.UpstreamFuncs{}, func(int, int) {})
+}
+
+func cloneFS(cloneFn func(string) (fs.FS, error)) skill.CloneFunc {
+	return func(source string) (git.Snapshot, error) {
+		fsys, err := cloneFn(source)
+		return git.Snapshot{FS: fsys}, err
+	}
 }
 
 func TestCollectUpdateCandidates(t *testing.T) {
@@ -524,7 +531,7 @@ func TestCollectUpdateCandidates(t *testing.T) {
 		}
 
 		// Act
-		candidates, _ := skill.CollectUpdateCandidates(entries, installed, func(string) (fs.FS, error) { return os.DirFS(src), nil }, fns, func(int, int) {})
+		candidates, _ := skill.CollectUpdateCandidates(entries, installed, cloneFS(func(string) (fs.FS, error) { return os.DirFS(src), nil }), fns, func(int, int) {})
 
 		// Assert
 		var news []string

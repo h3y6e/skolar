@@ -139,9 +139,9 @@ func run(tb testing.TB, dir, name string, args ...string) string {
 	return out
 }
 
-func vercelAdd(tb testing.TB, project string) {
+func vercelAdd(tb testing.TB, project string, args ...string) {
 	tb.Helper()
-	run(tb, project, "skills", "add", fixtureURL, "--skill", "*", "--agent", "universal", "--copy", "--full-depth", "-y")
+	run(tb, project, "skills", append([]string{"add", fixtureURL, "--skill", "*", "--agent", "universal", "--full-depth", "-y"}, args...)...)
 }
 
 func ghInstall(tb testing.TB, dir string, args ...string) {

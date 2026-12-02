@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/h3y6e/skolar/internal/lock"
 	"github.com/h3y6e/skolar/internal/skill"
 	"github.com/h3y6e/skolar/internal/testutil"
 )
@@ -334,7 +335,7 @@ func TestComputeHashIsDeterministicAndContentSensitive(t *testing.T) {
 }
 
 func TestComputeHashMatchesVercel(t *testing.T) {
-	t.Run("スキルが大文字小文字混在の名前、.git、node_modules、シンボリックリンクを含むとき、ハッシュは vercel-labs/skills の computedHash と一致する", func(t *testing.T) {
+	t.Run("スキルが大文字小文字混在の名前、.git、node_modules、metadata.json、CRLF の改行、シンボリックリンクを含むとき、ハッシュは vercel-labs/skills の computedHash と一致する", func(t *testing.T) {
 		// Arrange
 		dir := t.TempDir()
 		for name, content := range map[string]string{
@@ -343,7 +344,9 @@ func TestComputeHashMatchesVercel(t *testing.T) {
 			"sub/c.md":       "c\n",
 			".git/x":         "x\n",
 			"node_modules/y": "y\n",
-			"SKILL.md":       "---\nname: s\n---\n",
+			"crlf.md":        "crlf\r\nline\r\n",
+			"metadata.json":  "{}",
+			"SKILL.md":       "---\nname: s\ndescription: d\n---\n",
 		} {
 			path := filepath.Join(dir, filepath.FromSlash(name))
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -365,9 +368,56 @@ func TestComputeHashMatchesVercel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// 同じツリーに対する vercel-labs/skills 1.7.1 の computeSkillFolderHash
-		if want := "1e24b5bad76e4407e826d1f77a4fc083e12624207ac199d5a94efe24218e6959"; got != want {
+		// 同じツリーを vercel-labs/skills 1.10.0 の skills add で入れたときの computedHash
+		if want := "54d49109abfa6aca00a57ff667df262b009f2a7f7078f44e2ff03adc21232d2f"; got != want {
 			t.Errorf("ComputeHash() = %s, want %s", got, want)
+		}
+	})
+}
+
+func TestReadLockMigratesV1(t *testing.T) {
+	t.Run("v1 のロックファイルを読むとき、v1 のハッシュと一致するスキルだけ v2 のハッシュになり、それ以外は空になる", func(t *testing.T) {
+		// Arrange
+		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
+		testutil.WriteFiles(t, filepath.Join(skillsDir, "kept"), map[string]string{
+			"a.md":           "lower\n",
+			"B.md":           "upper\n",
+			"sub/c.md":       "c\n",
+			".git/x":         "x\n",
+			"node_modules/y": "y\n",
+			"SKILL.md":       "---\nname: s\n---\n",
+		})
+
+		if err := os.Symlink("a.md", filepath.Join(skillsDir, "kept", "link.md")); err != nil {
+			t.Fatal(err)
+		}
+
+		testutil.WriteFiles(t, filepath.Join(skillsDir, "edited"), map[string]string{"SKILL.md": "# edited\n"})
+
+		// vercel-labs/skills 1.7.1 が kept のツリーに記録した v1 の computedHash
+		v1 := "1e24b5bad76e4407e826d1f77a4fc083e12624207ac199d5a94efe24218e6959"
+		testutil.WriteFiles(t, filepath.Dir(lock.FilePath(skillsDir)), map[string]string{lock.FileName: `{"version":1,"skills":{` +
+			`"kept":{"source":"o/r","sourceType":"github","computedHash":"` + v1 + `"},` +
+			`"edited":{"source":"o/r","sourceType":"github","computedHash":"` + v1 + `"},` +
+			`"missing":{"source":"o/r","sourceType":"github","computedHash":"` + v1 + `"}}}`})
+
+		want, err := skill.ComputeHash(os.DirFS(filepath.Join(skillsDir, "kept")))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		f, err := skill.ReadLock(lock.NewLayout(skillsDir))
+
+		// Assert
+		if err != nil || f.Version != lock.Version {
+			t.Fatalf("ReadLock() = %+v, %v, want version %d", f, err, lock.Version)
+		}
+
+		for name, hash := range map[string]string{"kept": want, "edited": "", "missing": ""} {
+			if got := f.Skills[name].ComputedHash; got != hash {
+				t.Errorf("%s computedHash = %q, want %q", name, got, hash)
+			}
 		}
 	})
 }

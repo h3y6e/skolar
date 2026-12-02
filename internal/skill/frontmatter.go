@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -20,9 +21,10 @@ type SourceMetadata struct {
 	TreeSHA   string // metadata.github-tree-sha
 	Path      string // metadata.github-path。例: "skills/foo"
 	Pinned    string // metadata.github-pinned (空なら固定なし)
+	RepoID    string // metadata.github-repo-id。gh 2.106 がインストール時のリポジトリ ID を書く
 	LocalPath string // metadata.local-path
-	// Extra は skolar が扱わない github- のキーである。gh 2.106 の github-repo-id のように
-	// gh が書き、gh skill update が読むので、update で書き換えるときもそのまま残す。add は残さない
+	// Extra は skolar が扱わない github- のキーである。gh が版によって書き足し、gh skill update が
+	// 読むことがあるので、update で書き換えるときもそのまま残す。add は残さない
 	Extra map[string]any
 }
 
@@ -48,6 +50,7 @@ func ParseSourceMetadata(content string) (SourceMetadata, error) {
 		TreeSHA:   stringValue(meta, "github-tree-sha"),
 		Path:      stringValue(meta, "github-path"),
 		Pinned:    stringValue(meta, "github-pinned"),
+		RepoID:    repoID(meta["github-repo-id"]),
 		LocalPath: stringValue(meta, "local-path"),
 		Extra:     extraKeys(meta),
 	}, nil
@@ -93,8 +96,8 @@ func InjectSourceMetadata(content string, m SourceMetadata) (string, error) {
 	return serializeFrontmatter(raw, body)
 }
 
-// managedKeys は skolar が書くキーと、古い gh が書いた旧形式のキー (github-owner、github-sha) である
-var managedKeys = []string{"github-repo", "github-ref", "github-tree-sha", "github-path", "github-pinned", "github-owner", "github-sha"}
+// managedKeys は skolar が読み書きするキーと、古い gh が書いた旧形式のキー (github-owner、github-sha) である
+var managedKeys = []string{"github-repo", "github-ref", "github-tree-sha", "github-path", "github-pinned", "github-repo-id", "github-owner", "github-sha"}
 
 func (m SourceMetadata) keys() map[string]any {
 	switch {
@@ -109,6 +112,10 @@ func (m SourceMetadata) keys() map[string]any {
 		keys["github-tree-sha"] = m.TreeSHA
 
 		keys["github-path"] = m.Path
+		if m.RepoID != "" {
+			keys["github-repo-id"] = m.RepoID
+		}
+
 		if m.Pinned != "" {
 			keys["github-pinned"] = m.Pinned
 		}
@@ -123,6 +130,18 @@ func (m SourceMetadata) keys() map[string]any {
 
 func isSourceKey(key string) bool {
 	return strings.HasPrefix(key, "github-") || key == "local-path"
+}
+
+// repoID は gh と同じく文字列と整数の github-repo-id を読む
+func repoID(v any) string {
+	switch v := v.(type) {
+	case string:
+		return v
+	case int:
+		return strconv.Itoa(v)
+	}
+
+	return ""
 }
 
 func stringValue(meta map[string]any, key string) string {

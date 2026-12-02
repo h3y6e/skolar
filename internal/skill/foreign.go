@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/h3y6e/skolar/internal/git"
 	"github.com/h3y6e/skolar/internal/lock"
@@ -136,6 +137,8 @@ type UpstreamFuncs struct {
 	FetchTrees func(repoURL string, treeSHAs []string) map[string]error
 	// ReadTree は取得済みの repoURL のツリー treeSHA を読む
 	ReadTree func(repoURL, treeSHA string) (fs.FS, error)
+	// RepoID は repoURL にある GitHub リポジトリの ID を返す
+	RepoID func(repoURL string) (string, error)
 }
 
 // NewUpstreamFuncs は c を通して取得する本番用の UpstreamFuncs を返す
@@ -155,6 +158,7 @@ func NewUpstreamFuncs(ctx context.Context, c *git.Cache) UpstreamFuncs {
 		ReadTree: func(repoURL, treeSHA string) (fs.FS, error) {
 			return c.ReadTree(ctx, repoURL, treeSHA)
 		},
+		RepoID: func(repoURL string) (string, error) { return repositoryID(ctx, repoURL) },
 	}
 }
 
@@ -211,10 +215,22 @@ func resolveRepoCandidates(group []InstalledSkill, fns UpstreamFuncs) []UpdateCa
 		return candidates
 	}
 
+	currentID := sync.OnceValues(func() (string, error) { return fns.RepoID(repoURL) })
+
+	refused := false
+
 	candidates := make([]UpdateCandidate, 0, len(group))
 	for _, s := range group {
 		candidate := trackedCandidate(s)
 		candidate.Ref = snap.Ref.Full
+
+		if reason := checkRepoID(s, currentID); reason != "" {
+			candidate.Status, candidate.Reason = StatusCheckFailed, reason
+			candidates = append(candidates, candidate)
+			refused = true
+
+			continue
+		}
 
 		up, err := resolveTrackedUpstream(s, snap.FS, upstream)
 		switch {
@@ -231,7 +247,32 @@ func resolveRepoCandidates(group []InstalledSkill, fns UpstreamFuncs) []UpdateCa
 
 	sortCandidates(candidates)
 
+	if refused {
+		return candidates
+	}
+
 	return append(candidates, newCandidates(candidates, upstream, candidates[0].Source)...)
+}
+
+// checkRepoID は gh skill update と同じく、インストール時のリポジトリ ID が記録されたスキルを
+// 同じ owner/name の別のリポジトリから更新しないよう、更新できない理由を返す。
+// リポジトリは名前の変更などで owner/name を別のリポジトリに譲ることがある
+func checkRepoID(s InstalledSkill, current func() (string, error)) string {
+	if s.Meta.RepoID == "" {
+		return ""
+	}
+
+	source, _ := OwnerRepoFromURL(s.Meta.RepoURL)
+
+	id, err := current()
+	switch {
+	case err != nil:
+		return fmt.Sprintf("%s がインストールしたリポジトリか確かめられません: %v", source, err)
+	case id != s.Meta.RepoID:
+		return fmt.Sprintf("%s はインストールしたリポジトリではありません (github-repo-id %s、現在は %s)。新しいリポジトリを使うには skolar add で入れ直してください", source, s.Meta.RepoID, id)
+	}
+
+	return ""
 }
 
 func resolveTrackedUpstream(s InstalledSkill, repo fs.FS, upstream []DiscoveredSkill) (DiscoveredSkill, error) {
@@ -281,6 +322,7 @@ func resolveTracked(candidate UpdateCandidate, s InstalledSkill, up DiscoveredSk
 		TreeSHA: treeSHA,
 		Path:    up.Path,
 		Extra:   s.Meta.Extra,
+		RepoID:  s.Meta.RepoID,
 	})
 	if err != nil {
 		candidate.Status, candidate.Reason = StatusCheckFailed, err.Error()

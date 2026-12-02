@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/h3y6e/skolar/internal/lock"
@@ -58,7 +59,7 @@ func TestReadWriteFileRoundTrip(t *testing.T) {
 		t.Fatalf("Version = %d, want %d", got.Version, want.Version)
 	}
 
-	if got.Skills["spec-plan"] != want.Skills["spec-plan"] {
+	if !reflect.DeepEqual(got.Skills["spec-plan"], want.Skills["spec-plan"]) {
 		t.Fatalf("entry = %#v, want %#v", got.Skills["spec-plan"], want.Skills["spec-plan"])
 	}
 }
@@ -145,7 +146,7 @@ func TestReadFileFixture(t *testing.T) {
 				t.Fatalf("entry %q missing", tt.name)
 			}
 
-			if got != tt.entry {
+			if !reflect.DeepEqual(got, tt.entry) {
 				t.Fatalf("entry = %#v, want %#v", got, tt.entry)
 			}
 		})

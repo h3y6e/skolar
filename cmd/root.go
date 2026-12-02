@@ -192,16 +192,15 @@ func bindDirFlag(c *cobra.Command, target *string) {
 }
 
 type inventory struct {
-	layout   lock.Layout
-	lockFile lock.File
-	entries  map[string]lock.Entry
-	foreign  []skill.InstalledSkill
+	layout  lock.Layout
+	entries map[string]lock.Entry
+	foreign []skill.InstalledSkill
 }
 
 func loadInventory(dir string) (inventory, error) {
 	layout := lock.NewLayout(dir)
 
-	lf, err := layout.ReadLockFile()
+	lf, err := skill.ReadLock(layout)
 	if err != nil {
 		return inventory{}, err
 	}
@@ -213,7 +212,7 @@ func loadInventory(dir string) (inventory, error) {
 
 	entries := layout.Entries(lf)
 
-	return inventory{layout: layout, lockFile: lf, entries: entries, foreign: skill.UnmanagedSkills(installed, entries)}, nil
+	return inventory{layout: layout, entries: entries, foreign: skill.UnmanagedSkills(installed, entries)}, nil
 }
 
 func (inv inventory) locked(name string) bool {

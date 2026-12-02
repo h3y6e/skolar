@@ -2,6 +2,7 @@ package cmd_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/h3y6e/skolar/cmd"
+	"github.com/h3y6e/skolar/internal/git"
 	"github.com/h3y6e/skolar/internal/lock"
 	"github.com/h3y6e/skolar/internal/skill"
 	"github.com/h3y6e/skolar/internal/testutil"
@@ -115,7 +117,7 @@ func TestAddTrackedMode(t *testing.T) {
 		stubGitHubTransport(t, "h3y6e/spec-skills", bareURL)
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		seed := lock.File{Version: 1, Skills: map[string]lock.Entry{}}
+		seed := lock.File{Version: lock.Version, Skills: map[string]lock.Entry{}}
 		if err := lock.WriteFile(lock.FilePath(skillsDir), seed); err != nil {
 			t.Fatalf("seed lockfile: %v", err)
 		}
@@ -324,7 +326,7 @@ func TestUpdateKeepsGhMetadata(t *testing.T) {
 		alphaPath := filepath.Join(skillsDir, "alpha", "SKILL.md")
 		meta := readMetadata(t, skillsDir, "alpha")
 		meta.TreeSHA = "stale-tree-sha"
-		meta.Extra = map[string]any{"github-repo-id": "1158650377"}
+		meta.Extra = map[string]any{"github-future": "kept"}
 		data, _ := os.ReadFile(alphaPath)
 
 		outdated, err := skill.InjectSourceMetadata(strings.Replace(string(data), "# Alpha v2", "# Alpha outdated", 1), meta)
@@ -344,8 +346,8 @@ func TestUpdateKeepsGhMetadata(t *testing.T) {
 		}
 
 		got := readMetadata(t, skillsDir, "alpha")
-		if got.TreeSHA == "stale-tree-sha" || got.Extra["github-repo-id"] != "1158650377" {
-			t.Errorf("metadata = %+v, want refreshed github-tree-sha and github-repo-id kept", got)
+		if got.TreeSHA == "stale-tree-sha" || got.Extra["github-future"] != "kept" {
+			t.Errorf("metadata = %+v, want refreshed github-tree-sha and github-future kept", got)
 		}
 	})
 }
@@ -394,7 +396,7 @@ func TestListMixedLockfileAndTrackedSkills(t *testing.T) {
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
 	seed := lock.File{
-		Version: 1,
+		Version: lock.Version,
 		Skills: map[string]lock.Entry{
 			"beta": {Source: "h3y6e/spec-skills", SourceType: "github", ComputedHash: "abc123"},
 		},
@@ -431,4 +433,75 @@ func TestListMixedLockfileAndTrackedSkills(t *testing.T) {
 	if !strings.Contains(listOut, "alpha") || !strings.Contains(listOut, "beta") {
 		t.Fatalf("list should show both alpha and beta, got: %q", listOut)
 	}
+}
+
+func TestUpdateRepoID(t *testing.T) {
+	setup := func(t *testing.T, recorded, current string) (string, string) {
+		t.Helper()
+
+		bareURL := initBareRepoWithTwoTags(t)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		skillsDir := filepath.Join(t.TempDir(), "skills")
+		addSkills(t, "-s", "alpha", "-d", skillsDir, "h3y6e/fixture")
+
+		skillMD := filepath.Join(skillsDir, "alpha", "SKILL.md")
+		meta := readMetadata(t, skillsDir, "alpha")
+		meta.TreeSHA, meta.RepoID = "stale-tree-sha", recorded
+
+		outdated, err := skill.InjectSourceMetadata("# Alpha outdated\n", meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(skillMD, []byte(outdated), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		orig := cmd.NewUpstreamFuncs
+		cmd.NewUpstreamFuncs = func(ctx context.Context, c *git.Cache) skill.UpstreamFuncs {
+			fns := orig(ctx, c)
+			fns.RepoID = func(string) (string, error) { return current, nil }
+
+			return fns
+		}
+
+		t.Cleanup(func() { cmd.NewUpstreamFuncs = orig })
+
+		return skillsDir, skillMD
+	}
+
+	t.Run("記録された github-repo-id が現在のリポジトリと違うとき、更新はスキルを変えず理由を表示し、そのリポジトリのスキルを未インストールとして勧めない", func(t *testing.T) {
+		// Arrange
+		skillsDir, skillMD := setup(t, "1", "2")
+		before, _ := os.ReadFile(skillMD)
+
+		// Act
+		out, err := runSkills(t, "update", "-y", "-d", skillsDir)
+
+		// Assert
+		if err == nil || !strings.Contains(out, "h3y6e/fixture はインストールしたリポジトリではありません (github-repo-id 1、現在は 2)") {
+			t.Errorf("update = %v, %q, want a refusal naming the repository IDs", err, out)
+		}
+
+		if strings.Contains(out, "未インストール") {
+			t.Errorf("update suggested skills of the refused repository: %q", out)
+		}
+
+		if after, _ := os.ReadFile(skillMD); string(after) != string(before) {
+			t.Errorf("SKILL.md changed:\n%s", after)
+		}
+	})
+
+	t.Run("記録された github-repo-id が現在のリポジトリと同じとき、更新はスキルを更新して github-repo-id を残す", func(t *testing.T) {
+		// Arrange
+		skillsDir, _ := setup(t, "1", "1")
+
+		// Act
+		_, err := runSkills(t, "update", "-y", "-d", skillsDir)
+
+		// Assert
+		if meta := readMetadata(t, skillsDir, "alpha"); err != nil || meta.TreeSHA == "stale-tree-sha" || meta.RepoID != "1" {
+			t.Errorf("update = %v, metadata = %+v, want updated with github-repo-id 1", err, meta)
+		}
+	})
 }

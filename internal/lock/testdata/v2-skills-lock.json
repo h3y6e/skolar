@@ -1,0 +1,58 @@
+{
+  "skills": {
+    "docs": {
+      "computedHash": "d4",
+      "future": {
+        "<&>": "ü",
+        "a": [
+          2,
+          {
+            "b": null,
+            "y": true
+          }
+        ],
+        "big": 12345678901234567000,
+        "z": 1
+      },
+      "source": "mintlify/docs",
+      "sourceType": "well-known",
+      "wellKnownDigest": "sha256-abc"
+    },
+    "local": {
+      "computedHash": "e5",
+      "source": "./vendor/skills",
+      "sourceType": "local"
+    },
+    "my-alpha": {
+      "computedHash": "",
+      "eveHash": "e1",
+      "skillName": "alpha",
+      "skillPath": "skills/alpha/SKILL.md",
+      "source": "h3y6e/skills",
+      "sourceType": "github",
+      "subagents": [
+        "",
+        "reviewer"
+      ]
+    },
+    "npm-skill": {
+      "computedHash": "c3",
+      "skillPath": "skills/x/SKILL.md",
+      "source": "my-npm-pkg",
+      "sourceType": "node_modules",
+      "version": "1.2.3",
+      "via": "."
+    },
+    "pdf": {
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "computedHash": "a1b2",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "skills/pdf/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/anthropics/skills.git"
+    }
+  },
+  "version": 2
+}

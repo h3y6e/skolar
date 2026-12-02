@@ -37,7 +37,7 @@ func TestInstallSkills(t *testing.T) {
 			CloneURL:        "https://github.com/h3y6e/spec-skills.git",
 		}
 
-		err = skill.InstallSkills(discovered, ref, lock.NewLayout(skillsDir))
+		err = skill.InstallSkills(discovered, ref, "", lock.NewLayout(skillsDir))
 		if err != nil {
 			t.Fatalf("InstallSkills() error = %v", err)
 		}
@@ -81,7 +81,7 @@ func TestInstallSkills(t *testing.T) {
 		}
 
 		lockPath := lock.FilePath(skillsDir)
-		if err := skill.InstallSkills(discovered, ref, lock.NewLayout(skillsDir)); err != nil {
+		if err := skill.InstallSkills(discovered, ref, "", lock.NewLayout(skillsDir)); err != nil {
 			t.Fatalf("InstallSkills() error = %v", err)
 		}
 
@@ -90,8 +90,8 @@ func TestInstallSkills(t *testing.T) {
 			t.Fatalf("read lockfile: %v", err)
 		}
 
-		if lf.Version != 1 {
-			t.Errorf("version = %d, want 1", lf.Version)
+		if lf.Version != lock.Version {
+			t.Errorf("version = %d, want %d", lf.Version, lock.Version)
 		}
 
 		entry, ok := lf.Skills["alpha"]
@@ -124,7 +124,7 @@ func TestInstallSkills(t *testing.T) {
 		lockPath := lock.FilePath(skillsDir)
 
 		existing := lock.File{
-			Version: 1,
+			Version: lock.Version,
 			Skills: map[string]lock.Entry{
 				"old-skill": {
 					Source:       "other/repo",
@@ -147,7 +147,7 @@ func TestInstallSkills(t *testing.T) {
 			SourceType:      "github",
 		}
 
-		if err := skill.InstallSkills(discovered, ref, lock.NewLayout(skillsDir)); err != nil {
+		if err := skill.InstallSkills(discovered, ref, "", lock.NewLayout(skillsDir)); err != nil {
 			t.Fatalf("InstallSkills() error = %v", err)
 		}
 
@@ -170,7 +170,7 @@ func TestInstallSkills(t *testing.T) {
 
 		skillsDir := t.TempDir()
 
-		err := skill.InstallSkills(nil, skill.SourceRef{}, lock.NewLayout(skillsDir))
+		err := skill.InstallSkills(nil, skill.SourceRef{}, "", lock.NewLayout(skillsDir))
 		if err == nil {
 			t.Fatal("expected error for empty skill list")
 		}
@@ -274,7 +274,7 @@ func TestInstallRootSkill(t *testing.T) {
 		}
 
 		// Act
-		err = skill.InstallSkills(discovered, skill.SourceRef{CanonicalSource: "o/r", SourceType: "github"}, lock.NewLayout(skillsDir))
+		err = skill.InstallSkills(discovered, skill.SourceRef{CanonicalSource: "o/r", SourceType: "github"}, "", lock.NewLayout(skillsDir))
 		// Assert
 		if err != nil {
 			t.Fatal(err)
@@ -322,7 +322,7 @@ func TestInstallSymlinks(t *testing.T) {
 		}
 
 		// Act
-		err = skill.InstallSkills(discovered, skill.SourceRef{CanonicalSource: "o/r", SourceType: "github"}, lock.NewLayout(skillsDir))
+		err = skill.InstallSkills(discovered, skill.SourceRef{CanonicalSource: "o/r", SourceType: "github"}, "", lock.NewLayout(skillsDir))
 		// Assert
 		if err != nil {
 			t.Fatal(err)
@@ -364,7 +364,7 @@ func TestInstallSymlinks(t *testing.T) {
 		}
 
 		// Act
-		err = skill.InstallSkills(discovered, skill.SourceRef{CanonicalSource: "o/r", SourceType: "github"}, lock.NewLayout(skillsDir))
+		err = skill.InstallSkills(discovered, skill.SourceRef{CanonicalSource: "o/r", SourceType: "github"}, "", lock.NewLayout(skillsDir))
 		// Assert
 		if err != nil {
 			t.Fatal(err)

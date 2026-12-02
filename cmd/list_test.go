@@ -34,7 +34,7 @@ func TestListFlags(t *testing.T) {
 		dirA := filepath.Join(rootDir, ".agents", "skills")
 
 		lockData := []byte(`{
-		  "version": 1,
+		  "version": 2,
 		  "skills": {
 		    "alpha": {
 		      "source": "h3y6e/spec-skills",
@@ -174,7 +174,7 @@ func TestListHuman(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		lf := lock.File{Version: 1, Skills: map[string]lock.Entry{}}
+		lf := lock.File{Version: lock.Version, Skills: map[string]lock.Entry{}}
 		if err := lock.WriteFile(lock.FilePath(skillsDir), lf); err != nil {
 			t.Fatal(err)
 		}
@@ -268,7 +268,7 @@ func TestListJSONEmpty(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-	lf := lock.File{Version: 1, Skills: map[string]lock.Entry{}}
+	lf := lock.File{Version: lock.Version, Skills: map[string]lock.Entry{}}
 	if err := lock.WriteFile(lock.FilePath(skillsDir), lf); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestListJSONIncludesRef(t *testing.T) {
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
 	lf := lock.File{
-		Version: 1,
+		Version: lock.Version,
 		Skills: map[string]lock.Entry{
 			"alpha": {
 				Source:       "h3y6e/spec-skills",

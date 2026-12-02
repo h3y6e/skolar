@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -35,16 +36,14 @@ type replacementTxn struct {
 	applied []appliedSkillReplacement
 }
 
-// InstallSkills は探索したスキルを skillsDir にコピーしてロックファイルを更新する
-func InstallSkills(skills []DiscoveredSkill, ref SourceRef, layout lock.Layout) (err error) {
+// InstallSkills は探索したスキルを skillsDir にコピーしてロックファイルを更新する。
+// commit はスキルを取得したコミットである
+func InstallSkills(skills []DiscoveredSkill, ref SourceRef, commit string, layout lock.Layout) (err error) {
 	if len(skills) == 0 {
 		return errors.New("インストールするスキルがありません")
 	}
 
-	lf, err := layout.ReadLockFile()
-	if err != nil {
-		return err
-	}
+	entries := map[string]lock.Entry{}
 
 	replacements := make([]skillReplacement, len(skills))
 	for i, s := range skills {
@@ -54,11 +53,12 @@ func InstallSkills(skills []DiscoveredSkill, ref SourceRef, layout lock.Layout) 
 		}
 
 		replacements[i] = skillReplacement{Name: s.Name, Source: s.FS, Style: vercelStyle}
-		lf.Skills[s.Name] = lock.Entry{
-			Source:       ref.CanonicalSource,
+		entries[s.Name] = lock.Entry{
+			Source:       lockSource(ref),
 			Ref:          ref.Ref,
 			SourceType:   ref.SourceType,
 			SkillPath:    s.SkillMDPath(),
+			Commit:       gitCommit(ref.SourceType, commit),
 			ComputedHash: hash,
 		}
 	}
@@ -73,11 +73,33 @@ func InstallSkills(skills []DiscoveredSkill, ref SourceRef, layout lock.Layout) 
 		return err
 	}
 
-	if err := lock.WriteFile(layout.LockPath(), lf); err != nil {
+	if err := UpdateLock(layout, func(f *lock.File) error {
+		maps.Copy(f.Skills, entries)
+		return nil
+	}); err != nil {
 		return errors.Join(fmt.Errorf("ロックファイルの書き込み: %w", err), tx.Rollback())
 	}
 
 	return nil
+}
+
+// lockSource はロックファイルに記録するソースを返す。ローカルのパスは絶対パスにし、
+// 書き込みでロックファイルからの相対パスになる
+func lockSource(ref SourceRef) string {
+	if ref.SourceType == lock.SourceLocal {
+		return ref.CloneURL
+	}
+
+	return ref.CanonicalSource
+}
+
+// gitCommit は vercel-labs/skills と同じく git から取得したソースにだけコミットを記録する
+func gitCommit(t lock.SourceType, commit string) string {
+	if t == lock.SourceLocal {
+		return ""
+	}
+
+	return commit
 }
 
 // InstallTrackedSkills は snap で探索したスキルをインストール先のディレクトリにコピーし、
@@ -124,9 +146,9 @@ func InstallTrackedSkills(skills []DiscoveredSkill, snap git.Snapshot, ref Sourc
 }
 
 // ApplyCandidateUpdates は candidates のスキルをステージ済みの内容で置き換え、
-// 新しいハッシュを lf に記録する。ロックファイルの書き込みに失敗したら
+// 新しいハッシュとコミットをロックファイルに記録する。ロックファイルの書き込みに失敗したら
 // ファイルシステムの変更をロールバックする
-func ApplyCandidateUpdates(lf lock.File, candidates []UpdateCandidate, layout lock.Layout) (err error) {
+func ApplyCandidateUpdates(candidates []UpdateCandidate, layout lock.Layout) (err error) {
 	replacements := make([]skillReplacement, 0, len(candidates))
 	for _, c := range candidates {
 		replacements = append(replacements, skillReplacement{
@@ -134,11 +156,6 @@ func ApplyCandidateUpdates(lf lock.File, candidates []UpdateCandidate, layout lo
 			Source: c.Upstream,
 			Style:  vercelStyle,
 		})
-
-		entry := lf.Skills[c.SkillName]
-		entry.ComputedHash = c.LatestHash
-		entry.SkillPath = path.Join(c.Path, "SKILL.md")
-		lf.Skills[c.SkillName] = entry
 	}
 
 	tx, err := stageSkillReplacements(layout, replacements)
@@ -151,7 +168,21 @@ func ApplyCandidateUpdates(lf lock.File, candidates []UpdateCandidate, layout lo
 		return err
 	}
 
-	if err := lock.WriteFile(layout.LockPath(), lf); err != nil {
+	if err := UpdateLock(layout, func(f *lock.File) error {
+		for _, c := range candidates {
+			entry, ok := f.Skills[c.SkillName]
+			if !ok {
+				return fmt.Errorf("ロックファイルから %s が削除されました", c.SkillName)
+			}
+
+			entry.ComputedHash = c.LatestHash
+			entry.SkillPath = path.Join(c.Path, "SKILL.md")
+			entry.Commit = gitCommit(entry.SourceType, c.Commit)
+			f.Skills[c.SkillName] = entry
+		}
+
+		return nil
+	}); err != nil {
 		return errors.Join(fmt.Errorf("更新後のロックファイルの書き込み: %w", err), tx.Rollback())
 	}
 

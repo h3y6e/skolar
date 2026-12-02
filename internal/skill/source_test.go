@@ -150,7 +150,7 @@ func TestParseSource(t *testing.T) {
 			raw:  "file:///tmp/bare-repo",
 			want: skill.SourceRef{
 				Raw:             "file:///tmp/bare-repo",
-				SourceType:      "local",
+				SourceType:      "git",
 				CanonicalSource: "file:///tmp/bare-repo",
 				CloneURL:        "file:///tmp/bare-repo",
 			},
@@ -160,7 +160,7 @@ func TestParseSource(t *testing.T) {
 			raw:  "file:///tmp/bare-repo#topic",
 			want: skill.SourceRef{
 				Raw:             "file:///tmp/bare-repo#topic",
-				SourceType:      "local",
+				SourceType:      "git",
 				CanonicalSource: "file:///tmp/bare-repo",
 				CloneURL:        "file:///tmp/bare-repo",
 				Ref:             "topic",

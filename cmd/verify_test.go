@@ -290,7 +290,7 @@ func TestVerifySkillFilter(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), ".agents", "skills")
 		addSkills(t, "-s", "beta", "-d", dir, "h3y6e/fixture")
 
-		if err := lock.WriteFile(lock.FilePath(dir), lock.File{Version: 1}); err != nil {
+		if err := lock.WriteFile(lock.FilePath(dir), lock.File{Version: lock.Version}); err != nil {
 			t.Fatal(err)
 		}
 

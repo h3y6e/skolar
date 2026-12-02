@@ -96,7 +96,7 @@ func runAdd(cmd *cobra.Command, source string, opts addOptions) error {
 		return skill.InstallTrackedSkills(discovered, snap, ref, layout)
 	}
 
-	return skill.InstallSkills(discovered, ref, layout)
+	return skill.InstallSkills(discovered, ref, snap.Commit, layout)
 }
 
 func fetchSource(ctx context.Context, cache *git.Cache, ref skill.SourceRef, tracked bool) (git.Snapshot, error) {
@@ -113,12 +113,12 @@ func fetchSource(ctx context.Context, cache *git.Cache, ref skill.SourceRef, tra
 	// ロックファイルには vercel-labs/skills が clone したとおりのファイルのハッシュを記録し、
 	// gh skill のメタデータには git ツリーを保存されたまま読んで記録する
 	if !tracked {
-		fsys, err := cache.Checkout(ctx, ref.CloneURL, resolved)
+		snap, err := cache.Checkout(ctx, ref.CloneURL, resolved)
 		if err != nil {
 			return git.Snapshot{}, fmt.Errorf("%s の取得: %w", ref.CanonicalSource, err)
 		}
 
-		return git.Snapshot{Ref: resolved, FS: fsys}, nil
+		return snap, nil
 	}
 
 	snap, err := cache.Fetch(ctx, ref.CloneURL, resolved)
