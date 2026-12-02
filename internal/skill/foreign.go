@@ -129,7 +129,7 @@ func FilterInstalledBySource(installed []InstalledSkill, source string) ([]Insta
 // UpstreamFuncs は上流のリポジトリの調査に使う git 操作をまとめる。
 // テストでは差し替えられる
 type UpstreamFuncs struct {
-	// FetchLatest は repoURL の最新の ref を取得する (gh skill の意味論では
+	// FetchLatest は repoURL の最新の ref を取得する (gh skill と同じく
 	// 最新のリリース、なければデフォルトブランチ)
 	FetchLatest func(repoURL string) (git.Snapshot, error)
 	// FetchTrees はキャッシュにない repoURL のツリーを SHA でまとめて取得し、
@@ -145,7 +145,12 @@ type UpstreamFuncs struct {
 func NewUpstreamFuncs(ctx context.Context, c *git.Cache) UpstreamFuncs {
 	return UpstreamFuncs{
 		FetchLatest: func(repoURL string) (git.Snapshot, error) {
-			resolved, err := git.ResolveLatest(ctx, repoURL, "")
+			source, err := OwnerRepoFromURL(repoURL)
+			if err != nil {
+				return git.Snapshot{}, err
+			}
+
+			resolved, err := ResolveLatest(ctx, source, repoURL, "")
 			if err != nil {
 				return git.Snapshot{}, err
 			}

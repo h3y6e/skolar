@@ -3,7 +3,10 @@ package cmd_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,16 +37,36 @@ func initBareRepoWithTwoTags(t *testing.T) string {
 	return testutil.BareClone(t, work)
 }
 
-func stubGitHubTransport(t *testing.T, canonical, bareURL string) {
+func stubGitHubTransport(t *testing.T, canonical, bareURL, release string) {
 	t.Helper()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/"+canonical+"/releases/latest" || release == "" {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		_ = json.NewEncoder(w).Encode(map[string]string{"tag_name": release})
+	}))
+	t.Cleanup(srv.Close)
+
+	t.Setenv("GH_TOKEN", "test")
+
+	orig := skill.GitHubAPIURL
+	skill.GitHubAPIURL = srv.URL
+
+	t.Cleanup(func() { skill.GitHubAPIURL = orig })
 
 	repoURL := "https://github.com/" + canonical
 
-	t.Setenv("GIT_CONFIG_COUNT", "2")
+	t.Setenv("GIT_CONFIG_COUNT", "3")
 	t.Setenv("GIT_CONFIG_KEY_0", "url."+bareURL+".insteadOf")
 	t.Setenv("GIT_CONFIG_VALUE_0", repoURL)
 	t.Setenv("GIT_CONFIG_KEY_1", "url."+bareURL+".insteadOf")
 	t.Setenv("GIT_CONFIG_VALUE_1", repoURL+".git")
+	t.Setenv("GIT_CONFIG_KEY_2", "url."+bareURL+".insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_2", "git@github.com:"+canonical+".git")
 }
 
 func runSkills(t *testing.T, args ...string) (string, error) {
@@ -79,7 +102,7 @@ func readMetadata(t *testing.T, skillsDir, name string) skill.SourceMetadata {
 func TestAddTrackedMode(t *testing.T) {
 	t.Run("ロックファイルがないとき、追加はロックファイルを作らず gh skill 形式でインストールする", func(t *testing.T) {
 		// Arrange
-		stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t))
+		stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t), "v2.0.0")
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
 		// Act
@@ -111,10 +134,27 @@ func TestAddTrackedMode(t *testing.T) {
 		}
 	})
 
+	t.Run("ソースが SSH の URL のとき、追加は最新リリースでインストールする", func(t *testing.T) {
+		// Arrange
+		stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t), "v1.0.0")
+		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
+
+		// Act
+		_, err := runSkills(t, "add", "-s", "alpha", "-d", skillsDir, "git@github.com:h3y6e/spec-skills.git")
+		// Assert
+		if err != nil {
+			t.Fatalf("add: %v", err)
+		}
+
+		if meta := readMetadata(t, skillsDir, "alpha"); meta.Ref != "refs/tags/v1.0.0" {
+			t.Errorf("Ref = %q, want %q (latest release)", meta.Ref, "refs/tags/v1.0.0")
+		}
+	})
+
 	t.Run("ロックファイルがあるとき、追加はメタデータを埋め込まずロックモードを使う", func(t *testing.T) {
 		// Arrange
 		bareURL := initBareRepoWithTwoTags(t)
-		stubGitHubTransport(t, "h3y6e/spec-skills", bareURL)
+		stubGitHubTransport(t, "h3y6e/spec-skills", bareURL, "v2.0.0")
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
 		seed := lock.File{Version: lock.Version, Skills: map[string]lock.Entry{}}
@@ -150,7 +190,7 @@ func TestAddTrackedMode(t *testing.T) {
 
 	t.Run("ソースが ref フラグメントを使うとき、インストールはそのバージョンに固定される", func(t *testing.T) {
 		// Arrange
-		stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t))
+		stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t), "v2.0.0")
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
 		// Act
@@ -227,7 +267,7 @@ func TestE2ETrackedLifecycle(t *testing.T) {
 
 	t.Cleanup(func() { cmd.IsTTY = origIsTTY })
 
-	stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t))
+	stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t), "v2.0.0")
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
 	if _, err := runSkills(t, "add", "-s", "alpha", "-d", skillsDir, "h3y6e/spec-skills"); err != nil {
@@ -320,7 +360,7 @@ func TestUpdateKeepsGhMetadata(t *testing.T) {
 	t.Run("gh が skolar の扱わない github- のキーを書いたスキルを更新するとき、更新はそのキーを残す", func(t *testing.T) {
 		// Arrange
 		bareURL := initBareRepoWithTwoTags(t)
-		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v2.0.0")
 		skillsDir := filepath.Join(t.TempDir(), "skills")
 		addSkills(t, "-s", "alpha", "-d", skillsDir, "h3y6e/fixture")
 		alphaPath := filepath.Join(skillsDir, "alpha", "SKILL.md")
@@ -358,7 +398,7 @@ func TestE2ETrackedPinnedIsSkipped(t *testing.T) {
 
 	t.Cleanup(func() { cmd.IsTTY = origIsTTY })
 
-	stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t))
+	stubGitHubTransport(t, "h3y6e/spec-skills", initBareRepoWithTwoTags(t), "v2.0.0")
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
 	if _, err := runSkills(t, "add", "-s", "alpha", "-d", skillsDir, "h3y6e/spec-skills#v1.0.0"); err != nil {
@@ -440,7 +480,7 @@ func TestUpdateRepoID(t *testing.T) {
 		t.Helper()
 
 		bareURL := initBareRepoWithTwoTags(t)
-		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL, "v2.0.0")
 		skillsDir := filepath.Join(t.TempDir(), "skills")
 		addSkills(t, "-s", "alpha", "-d", skillsDir, "h3y6e/fixture")
 

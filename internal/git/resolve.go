@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
-	"golang.org/x/mod/semver"
 )
 
 // ResolvedRef はリモートリポジトリに対して解決した git ref である
@@ -16,26 +14,6 @@ type ResolvedRef struct {
 	// Object はリモートが Full について公開するオブジェクトである。コミット、
 	// 注釈付きタグならタグオブジェクト、SHA そのものなら Full 自身になる
 	Object string
-}
-
-// ResolveLatest はタグよりブランチを優先してリモートで ref を解決する。
-// ref が空ならプレリリースでない最新の semver タグに解決し、なければ
-// gh skill install と同様にリモートのデフォルトブランチに解決する
-func ResolveLatest(ctx context.Context, cloneURL, ref string) (ResolvedRef, error) {
-	if ref != "" {
-		return resolveExplicitRef(ctx, cloneURL, ref)
-	}
-
-	refs, err := lsRemote(ctx, cloneURL, "HEAD", "refs/tags/*")
-	if err != nil {
-		return ResolvedRef{}, err
-	}
-
-	if tag := latestTag(refs); tag != "" {
-		return ResolvedRef{Full: tag, Object: refs.objects[tag]}, nil
-	}
-
-	return refs.head(cloneURL)
 }
 
 // ResolveDefault はタグよりブランチを優先してリモートで ref を解決する。
@@ -71,32 +49,6 @@ func resolveExplicitRef(ctx context.Context, cloneURL, ref string) (ResolvedRef,
 	}
 
 	return ResolvedRef{Full: ref, Object: ref}, nil
-}
-
-func latestTag(refs remoteRefs) string {
-	latestVersion, latest := "", ""
-
-	for name := range refs.objects {
-		tag, found := strings.CutPrefix(name, "refs/tags/")
-		if !found || strings.HasSuffix(tag, "^{}") {
-			continue
-		}
-
-		version := tag
-		if !strings.HasPrefix(version, "v") {
-			version = "v" + version
-		}
-
-		if !semver.IsValid(version) || semver.Prerelease(version) != "" {
-			continue
-		}
-
-		if c := semver.Compare(version, latestVersion); latestVersion == "" || c > 0 || c == 0 && name > latest {
-			latestVersion, latest = version, name
-		}
-	}
-
-	return latest
 }
 
 type remoteRefs struct {

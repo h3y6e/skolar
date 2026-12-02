@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -11,21 +12,69 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/h3y6e/skolar/internal/git"
 )
+
+// GitHubAPIURL は GitHub の REST API のベース URL である。テストでは差し替えられる
+var GitHubAPIURL = "https://api.github.com"
 
 var apiClient = &http.Client{Timeout: 30 * time.Second}
 
-// repositoryID は GitHub の REST API で repoURL のリポジトリの ID を返す。トークンは gh と同じ
-// 環境変数か、なければ gh のログインから読む。非公開のリポジトリは認証なしでは見えないためである
+var errNotFound = errors.New("見つかりません")
+
+// ResolveLatest は gh skill と同じく GitHub のリポジトリ source ("owner/repo") を cloneURL で
+// clone するときの ref を解決する。ref が空なら最新リリースのタグに解決し、リリースがなければ
+// デフォルトブランチに解決する
+func ResolveLatest(ctx context.Context, source, cloneURL, ref string) (git.ResolvedRef, error) {
+	if ref == "" {
+		tag, err := latestReleaseTag(ctx, source)
+		if err != nil {
+			return git.ResolvedRef{}, err
+		}
+
+		if tag != "" {
+			ref = "refs/tags/" + tag
+		}
+	}
+
+	return git.ResolveDefault(ctx, cloneURL, ref)
+}
+
+func latestReleaseTag(ctx context.Context, source string) (string, error) {
+	var release struct {
+		TagName string `json:"tag_name"`
+	}
+
+	err := getGitHubRepo(ctx, source, "/releases/latest", &release)
+	if errors.Is(err, errNotFound) {
+		return "", nil
+	}
+
+	return release.TagName, err
+}
+
 func repositoryID(ctx context.Context, repoURL string) (string, error) {
+	var repo struct {
+		ID int64 `json:"id"`
+	}
+
 	source, err := OwnerRepoFromURL(repoURL)
 	if err != nil {
 		return "", err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/repos/"+source, nil)
-	if err != nil {
+	if err := getGitHubRepo(ctx, source, "", &repo); err != nil {
 		return "", err
+	}
+
+	return strconv.FormatInt(repo.ID, 10), nil
+}
+
+func getGitHubRepo(ctx context.Context, source, path string, v any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, GitHubAPIURL+"/repos/"+source+path, nil)
+	if err != nil {
+		return err
 	}
 
 	req.Header.Set("Accept", "application/vnd.github+json")
@@ -36,24 +85,26 @@ func repositoryID(ctx context.Context, repoURL string) (string, error) {
 
 	resp, err := apiClient.Do(req)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("GitHub API %s: %s", req.URL, resp.Status)
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return fmt.Errorf("GitHub API %s: %w", req.URL, errNotFound)
+	default:
+		return fmt.Errorf("GitHub API %s: %s", req.URL, resp.Status)
 	}
 
-	var repo struct {
-		ID int64 `json:"id"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&repo); err != nil {
-		return "", fmt.Errorf("GitHub API %s: %w", req.URL, err)
+	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+		return fmt.Errorf("GitHub API %s: %w", req.URL, err)
 	}
 
-	return strconv.FormatInt(repo.ID, 10), nil
+	return nil
 }
 
+// githubToken は gh と同じ環境変数か、なければ gh のログインからトークンを読む。非公開のリポジトリは認証なしでは見えないためである
 func githubToken(ctx context.Context) string {
 	if token := cmp.Or(os.Getenv("GH_TOKEN"), os.Getenv("GITHUB_TOKEN")); token != "" {
 		return token
