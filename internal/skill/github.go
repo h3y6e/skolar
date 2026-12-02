@@ -6,44 +6,35 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
+	"os/exec"
 	"strconv"
+	"strings"
+	"time"
 )
 
-// repositoryID は GitHub の REST API で repoURL のリポジトリの ID を返す。トークンは gh と同じ
-// 環境変数から読み、github.com のトークンをほかのホストへは送らない
-func repositoryID(ctx context.Context, repoURL string) (string, error) {
-	u, err := url.Parse(repoURL)
-	if err != nil {
-		return "", err
-	}
+var apiClient = &http.Client{Timeout: 30 * time.Second}
 
+// repositoryID は GitHub の REST API で repoURL のリポジトリの ID を返す。トークンは gh と同じ
+// 環境変数か、なければ gh のログインから読む。非公開のリポジトリは認証なしでは見えないためである
+func repositoryID(ctx context.Context, repoURL string) (string, error) {
 	source, err := OwnerRepoFromURL(repoURL)
 	if err != nil {
 		return "", err
 	}
 
-	api := "https://api.github.com"
-	token := cmp.Or(os.Getenv("GH_TOKEN"), os.Getenv("GITHUB_TOKEN"))
-
-	if u.Host != "github.com" {
-		api = "https://" + u.Host + "/api/v3"
-		token = cmp.Or(os.Getenv("GH_ENTERPRISE_TOKEN"), os.Getenv("GITHUB_ENTERPRISE_TOKEN"))
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api+"/repos/"+source, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/repos/"+source, nil)
 	if err != nil {
 		return "", err
 	}
 
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	if token != "" {
+	if token := githubToken(ctx); token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := apiClient.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -61,4 +52,17 @@ func repositoryID(ctx context.Context, repoURL string) (string, error) {
 	}
 
 	return strconv.FormatInt(repo.ID, 10), nil
+}
+
+func githubToken(ctx context.Context) string {
+	if token := cmp.Or(os.Getenv("GH_TOKEN"), os.Getenv("GITHUB_TOKEN")); token != "" {
+		return token
+	}
+
+	out, err := exec.CommandContext(ctx, "gh", "auth", "token", "--hostname", "github.com").Output()
+	if err != nil {
+		return ""
+	}
+
+	return strings.TrimSpace(string(out))
 }
