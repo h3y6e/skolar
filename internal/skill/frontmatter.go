@@ -3,6 +3,7 @@ package skill
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -50,6 +51,49 @@ func ParseSourceMetadata(content string) (SourceMetadata, error) {
 // InjectSourceMetadata は gh 互換のソースのメタデータを SKILL.md の内容にマージし、
 // ほかのフロントマターのキーと本文は保つ。フロントマターがなければ作る
 func InjectSourceMetadata(content string, m SourceMetadata) (string, error) {
+	return injectSourceKeys(content, m.keys())
+}
+
+func (m SourceMetadata) keys() map[string]any {
+	switch {
+	case m.IsGitHub():
+		keys := map[string]any{
+			"github-repo":     m.RepoURL,
+			"github-ref":      m.Ref,
+			"github-tree-sha": m.TreeSHA,
+			"github-path":     m.Path,
+		}
+		if m.Pinned != "" {
+			keys["github-pinned"] = m.Pinned
+		}
+
+		return keys
+	case m.IsLocal():
+		return map[string]any{"local-path": m.LocalPath}
+	}
+
+	return nil
+}
+
+// isSourceKey は gh 互換ツールが metadata に書くキーかを返す。gh は版によって
+// github-repo-id のように skolar が読まないキーも書く
+func isSourceKey(key string) bool {
+	return strings.HasPrefix(key, "github-") || key == "local-path"
+}
+
+func sourceKeys(content string) (map[string]any, error) {
+	raw, _, err := parseFrontmatter(content)
+	if err != nil {
+		return nil, err
+	}
+
+	meta, _ := raw["metadata"].(map[string]any)
+	maps.DeleteFunc(meta, func(key string, _ any) bool { return !isSourceKey(key) })
+
+	return meta, nil
+}
+
+func injectSourceKeys(content string, keys map[string]any) (string, error) {
 	raw, body, err := parseFrontmatter(content)
 	if err != nil {
 		return "", err
@@ -64,30 +108,8 @@ func InjectSourceMetadata(content string, m SourceMetadata) (string, error) {
 		meta = make(map[string]any)
 	}
 
-	// 古い gh が書いた旧形式のキー
-	delete(meta, "github-owner")
-	delete(meta, "github-sha")
-
-	if m.IsGitHub() {
-		delete(meta, "local-path")
-		meta["github-repo"] = m.RepoURL
-		meta["github-ref"] = m.Ref
-		meta["github-tree-sha"] = m.TreeSHA
-
-		meta["github-path"] = m.Path
-		if m.Pinned != "" {
-			meta["github-pinned"] = m.Pinned
-		} else {
-			delete(meta, "github-pinned")
-		}
-	} else if m.IsLocal() {
-		for _, key := range []string{"github-repo", "github-ref", "github-tree-sha", "github-path", "github-pinned"} {
-			delete(meta, key)
-		}
-
-		meta["local-path"] = m.LocalPath
-	}
-
+	maps.DeleteFunc(meta, func(key string, _ any) bool { return isSourceKey(key) })
+	maps.Copy(meta, keys)
 	raw["metadata"] = meta
 
 	return serializeFrontmatter(raw, body)

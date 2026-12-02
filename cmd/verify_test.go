@@ -125,6 +125,30 @@ func TestVerifyGhMetadata(t *testing.T) {
 		}
 	})
 
+	t.Run("gh が skolar の読まない github- のキーをメタデータに書いたとき、検証は検証済みと報告する", func(t *testing.T) {
+		// Arrange
+		dir := filepath.Join(t.TempDir(), "skills")
+		addSkills(t, "-s", "alpha", "-d", dir, "h3y6e/fixture")
+		skillMD := filepath.Join(dir, "alpha", "SKILL.md")
+
+		data, err := os.ReadFile(skillMD)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		withRepoID := strings.Replace(string(data), "    github-tree-sha:", "    github-repo-id: \"1158650377\"\n    github-tree-sha:", 1)
+		if err := os.WriteFile(skillMD, []byte(withRepoID), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		rec, err := runVerifyJSON(t, dir)
+		// Assert
+		if err != nil || len(rec.Results) != 1 || rec.Results[0].Status != "verified" {
+			t.Errorf("verify = %v, %+v, want alpha verified", err, rec.Results)
+		}
+	})
+
 	t.Run("gh 形式のスキルでファイルが追加・変更されたとき、検証は変更ありとして列挙する", func(t *testing.T) {
 		// Arrange
 		dir := filepath.Join(t.TempDir(), "skills")
