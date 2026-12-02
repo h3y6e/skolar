@@ -148,13 +148,19 @@ func ReadFile(path string) (File, error) {
 	}
 
 	for name, e := range raw.Skills {
-		if e.SourceType == SourceLocal && !filepath.IsAbs(e.Source) {
+		if isLocalPath(e) && !filepath.IsAbs(e.Source) {
 			e.Source = filepath.Join(filepath.Dir(path), filepath.FromSlash(e.Source))
 			raw.Skills[name] = e
 		}
 	}
 
 	return File{Version: *raw.Version, Skills: raw.Skills}, nil
+}
+
+// isLocalPath は、file:// の URL ではなくパスで記録されたローカルのソースかを返す。
+// skolar は以前 file:// を local として記録していた
+func isLocalPath(e Entry) bool {
+	return e.SourceType == SourceLocal && !strings.Contains(e.Source, "://")
 }
 
 // portableSource は vercel-labs/skills と同じくローカルのソースをロックファイルからの
@@ -183,7 +189,7 @@ func portableSource(source, lockDir string) string {
 func WriteFile(path string, file File) error {
 	skills := make(map[string]any, len(file.Skills))
 	for name, e := range file.Skills {
-		if e.SourceType == SourceLocal {
+		if isLocalPath(e) {
 			e.Source = portableSource(e.Source, filepath.Dir(path))
 		}
 

@@ -63,6 +63,21 @@ func TestVercelV2Compat(t *testing.T) {
 		}
 	})
 
+	t.Run("以前の skolar が file:// の URL を local として記録したとき、書き戻しても URL は変わらない", func(t *testing.T) {
+		t.Parallel()
+
+		// Arrange
+		path := writeFixture(t, []byte(`{"version":2,"skills":{"a":{"computedHash":"h","source":"file:///tmp/bare","sourceType":"local"}}}`))
+
+		// Act
+		err := lock.Update(path, func(*lock.File) error { return nil })
+
+		// Assert
+		if f, readErr := lock.ReadFile(path); err != nil || readErr != nil || f.Skills["a"].Source != "file:///tmp/bare" {
+			t.Errorf("source = %q, %v, %v, want file:///tmp/bare", f.Skills["a"].Source, err, readErr)
+		}
+	})
+
 	t.Run("バージョンが未知のとき、読み込みは失敗する", func(t *testing.T) {
 		t.Parallel()
 
