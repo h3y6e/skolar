@@ -30,13 +30,13 @@ func DiffStat(c UpdateCandidate, dir string) (Stat, error) {
 	}
 
 	if c.Foreign {
-		keys, err := sourceKeys(string(want["SKILL.md"]))
+		meta, err := ParseSourceMetadata(string(want["SKILL.md"]))
 		if err != nil {
 			return Stat{}, err
 		}
 
 		if old, ok := got["SKILL.md"]; ok {
-			injected, err := injectSourceKeys(string(old), keys)
+			injected, err := InjectSourceMetadata(string(old), meta)
 			if err != nil {
 				return Stat{}, err
 			}

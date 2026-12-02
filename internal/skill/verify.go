@@ -139,17 +139,7 @@ func verifyTracked(s InstalledSkill, fns UpstreamFuncs, fetchErr error) (VerifyS
 		return VerifyUnverifiable, nil, err.Error()
 	}
 
-	installedMD, err := os.ReadFile(filepath.Join(s.Dir, "SKILL.md"))
-	if err != nil {
-		return VerifyUnverifiable, nil, err.Error()
-	}
-
-	keys, err := sourceKeys(string(installedMD))
-	if err != nil {
-		return VerifyUnverifiable, nil, err.Error()
-	}
-
-	want, err := withSourceKeys(tree, keys)
+	want, err := withMetadata(tree, s.Meta)
 	if err != nil {
 		return VerifyUnverifiable, nil, err.Error()
 	}

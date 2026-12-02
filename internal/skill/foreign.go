@@ -275,6 +275,7 @@ func resolveTracked(candidate UpdateCandidate, s InstalledSkill, up DiscoveredSk
 		Ref:     snap.Ref.Full,
 		TreeSHA: treeSHA,
 		Path:    up.Path,
+		Extra:   s.Meta.Extra,
 	})
 	if err != nil {
 		candidate.Status, candidate.Reason = StatusCheckFailed, err.Error()

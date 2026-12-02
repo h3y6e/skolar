@@ -8,16 +8,12 @@ import (
 )
 
 func withMetadata(skill fs.FS, meta SourceMetadata) (fs.FS, error) {
-	return withSourceKeys(skill, meta.keys())
-}
-
-func withSourceKeys(skill fs.FS, keys map[string]any) (fs.FS, error) {
 	data, err := fs.ReadFile(skill, "SKILL.md")
 	if err != nil {
 		return nil, err
 	}
 
-	injected, err := injectSourceKeys(string(data), keys)
+	injected, err := InjectSourceMetadata(string(data), meta)
 	if err != nil {
 		return nil, fmt.Errorf("SKILL.md: %w", err)
 	}

@@ -314,6 +314,42 @@ func TestE2ETrackedLifecycle(t *testing.T) {
 	}
 }
 
+func TestUpdateKeepsGhMetadata(t *testing.T) {
+	t.Run("gh が skolar の扱わない github- のキーを書いたスキルを更新するとき、更新はそのキーを残す", func(t *testing.T) {
+		// Arrange
+		bareURL := initBareRepoWithTwoTags(t)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		skillsDir := filepath.Join(t.TempDir(), "skills")
+		addSkills(t, "-s", "alpha", "-d", skillsDir, "h3y6e/fixture")
+		alphaPath := filepath.Join(skillsDir, "alpha", "SKILL.md")
+		meta := readMetadata(t, skillsDir, "alpha")
+		meta.TreeSHA = "stale-tree-sha"
+		meta.Extra = map[string]any{"github-repo-id": "1158650377"}
+		data, _ := os.ReadFile(alphaPath)
+
+		outdated, err := skill.InjectSourceMetadata(strings.Replace(string(data), "# Alpha v2", "# Alpha outdated", 1), meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(alphaPath, []byte(outdated), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		_, err = runSkills(t, "update", "-y", "-d", skillsDir)
+		// Assert
+		if err != nil {
+			t.Fatalf("update: %v", err)
+		}
+
+		got := readMetadata(t, skillsDir, "alpha")
+		if got.TreeSHA == "stale-tree-sha" || got.Extra["github-repo-id"] != "1158650377" {
+			t.Errorf("metadata = %+v, want refreshed github-tree-sha and github-repo-id kept", got)
+		}
+	})
+}
+
 func TestE2ETrackedPinnedIsSkipped(t *testing.T) {
 	origIsTTY := cmd.IsTTY
 	cmd.IsTTY = func() bool { return false }
