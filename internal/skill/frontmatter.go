@@ -22,7 +22,7 @@ type SourceMetadata struct {
 	Pinned    string // metadata.github-pinned (空なら固定なし)
 	LocalPath string // metadata.local-path
 	// Extra は skolar が扱わない github- のキーである。gh 2.106 の github-repo-id のように
-	// gh が書き、gh skill update が読むので、書き換えるときもそのまま残す
+	// gh が書き、gh skill update が読むので、update で書き換えるときもそのまま残す。add は残さない
 	Extra map[string]any
 }
 
