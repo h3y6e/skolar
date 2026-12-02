@@ -65,8 +65,8 @@ func runVerify(cmd *cobra.Command, opts verifyOptions) (err error) {
 	}
 
 	if skillFilter := opts.skills; len(skillFilter) > 0 {
-		maps.DeleteFunc(entries, func(name string, _ lock.Entry) bool { return !skill.Selected(skillFilter, name) })
-		foreign = slices.DeleteFunc(foreign, func(s skill.InstalledSkill) bool { return !skill.Selected(skillFilter, s.Name) })
+		maps.DeleteFunc(entries, func(name string, e lock.Entry) bool { return !skill.Selected(skillFilter, name, e.UpstreamName(name)) })
+		foreign = slices.DeleteFunc(foreign, func(s skill.InstalledSkill) bool { return !skill.Selected(skillFilter, s.Name, s.UpstreamName) })
 		unrecorded = slices.DeleteFunc(unrecorded, func(r skill.VerifyResult) bool { return !skill.Selected(skillFilter, r.SkillName) })
 	}
 

@@ -128,10 +128,10 @@ func updateCandidates(cmd *cobra.Command, inv inventory, source string, skills [
 	if len(skills) > 0 {
 		entries = maps.Clone(entries)
 		maps.DeleteFunc(entries, func(name string, e lock.Entry) bool {
-			return !skill.Selected(skills, name) && !skill.Selected(skills, e.UpstreamName(name))
+			return !skill.Selected(skills, name, e.UpstreamName(name))
 		})
 		foreign = slices.DeleteFunc(slices.Clone(foreign), func(s skill.InstalledSkill) bool {
-			return !skill.Selected(skills, s.Name) && !skill.Selected(skills, s.UpstreamName)
+			return !skill.Selected(skills, s.Name, s.UpstreamName)
 		})
 	}
 

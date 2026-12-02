@@ -31,14 +31,14 @@ type verifyRecord struct {
 	} `json:"error"`
 }
 
-func runVerifyJSON(t *testing.T, dir string) (verifyRecord, error) {
+func runVerifyJSON(t *testing.T, dir string, args ...string) (verifyRecord, error) {
 	t.Helper()
 
 	var out bytes.Buffer
 
 	root := cmd.NewRootCmd("test")
 	root.SetOut(&out)
-	root.SetArgs([]string{"verify", "--json", "-d", dir})
+	root.SetArgs(append([]string{"verify", "--json", "-d", dir}, args...))
 	err := root.Execute()
 
 	var rec verifyRecord
@@ -311,7 +311,7 @@ func TestVerifyFix(t *testing.T) {
 	})
 }
 
-func TestVerifyFixRenamed(t *testing.T) {
+func TestVerifyRenamed(t *testing.T) {
 	t.Run("ソースと違う名前のディレクトリにある gh 形式のスキルが変更されたとき、fix はディレクトリ名で add しない", func(t *testing.T) {
 		// Arrange
 		bareURL := initBareRepoWithTwoTags(t)
@@ -333,6 +333,26 @@ func TestVerifyFixRenamed(t *testing.T) {
 		// Assert
 		if err == nil || !strings.Contains(out, "fixture-alpha: 変更あり (extra.md)") || strings.Contains(out, "-s fixture-alpha") {
 			t.Errorf("verify = %v, %q, want fixture-alpha modified without a fix that adds fixture-alpha", err, out)
+		}
+	})
+
+	t.Run("ソースと違う名前のディレクトリにある gh 形式のスキルを上流の名前で選ぶとき、検証はそのスキルを検証する", func(t *testing.T) {
+		// Arrange
+		bareURL := initBareRepoWithTwoTags(t)
+		stubGitHubTransport(t, "h3y6e/fixture", bareURL)
+		dir := filepath.Join(t.TempDir(), "skills")
+		addSkills(t, "-s", "alpha", "-d", dir, "h3y6e/fixture")
+
+		if err := os.Rename(filepath.Join(dir, "alpha"), filepath.Join(dir, "fixture-alpha")); err != nil {
+			t.Fatal(err)
+		}
+
+		// Act
+		rec, err := runVerifyJSON(t, dir, "-s", "alpha")
+
+		// Assert
+		if err != nil || len(rec.Results) != 1 || rec.Results[0].SkillName != "fixture-alpha" || rec.Results[0].Status != "verified" {
+			t.Errorf("verify = %v, %+v, want fixture-alpha verified", err, rec.Results)
 		}
 	})
 }

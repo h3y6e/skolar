@@ -6,12 +6,14 @@ import (
 	"slices"
 )
 
-// Selected は name が patterns のどれかに一致するかを返す。patterns は "spec-*" のような
+// Selected は names のどれかが patterns のどれかに一致するかを返す。patterns は "spec-*" のような
 // シェルの glob で、path.Match が受け付けるものである
-func Selected(patterns []string, name string) bool {
+func Selected(patterns []string, names ...string) bool {
 	return slices.ContainsFunc(patterns, func(p string) bool {
-		ok, _ := path.Match(p, name)
-		return ok
+		return slices.ContainsFunc(names, func(name string) bool {
+			ok, _ := path.Match(p, name)
+			return ok
+		})
 	})
 }
 

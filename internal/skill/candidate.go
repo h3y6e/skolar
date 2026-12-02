@@ -44,7 +44,8 @@ type UpdateCandidate struct {
 	Status       Status
 	// Upstream は update がインストールする内容をメタデータ込みで保持する
 	Upstream fs.FS
-	// Path はスキルが解決された上流のディレクトリで、リポジトリからの相対パスである
+	// Path はスキルが解決された上流のディレクトリで、リポジトリからの相対パスである。
+	// 固定されたスキルは上流を解決しないので、記録されたディレクトリになる
 	Path string
 	// PreviousPath はインストール時に記録されたディレクトリで、上流で移動または
 	// 削除されたスキルに使う
@@ -203,7 +204,7 @@ func FilterCandidates(candidates []UpdateCandidate, filter []string) []UpdateCan
 	var result []UpdateCandidate
 
 	for _, c := range candidates {
-		if Selected(filter, c.SkillName) || Selected(filter, c.UpstreamName) {
+		if Selected(filter, c.SkillName, c.UpstreamName) {
 			result = append(result, c)
 		}
 	}
