@@ -11,15 +11,15 @@ import (
 	"testing"
 
 	"github.com/h3y6e/skolar/cmd"
+	"github.com/h3y6e/skolar/internal/domain"
 	"github.com/h3y6e/skolar/internal/lock"
-	"github.com/h3y6e/skolar/internal/skill"
 	"github.com/h3y6e/skolar/internal/testutil"
 )
 
 func TestRemoveFlags(t *testing.T) {
 	t.Parallel()
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	removeCmd, _, _ := root.Find([]string{"remove"})
 
 	t.Run("--dir フラグが登録されている", func(t *testing.T) {
@@ -41,7 +41,7 @@ func TestRemoveAlias(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-	root1 := cmd.NewRootCmd("test")
+	root1 := newRootCmd()
 	root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 	if err := root1.Execute(); err != nil {
@@ -50,7 +50,7 @@ func TestRemoveAlias(t *testing.T) {
 
 	var out bytes.Buffer
 
-	root2 := cmd.NewRootCmd("test")
+	root2 := newRootCmd()
 	root2.SetOut(&out)
 	root2.SetArgs([]string{"rm", "-y", "-d", skillsDir, "alpha"})
 
@@ -85,14 +85,14 @@ func TestRemove(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root1 := cmd.NewRootCmd("test")
+		root1 := newRootCmd()
 		root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 		if err := root1.Execute(); err != nil {
 			t.Fatalf("add error: %v", err)
 		}
 
-		root2 := cmd.NewRootCmd("test")
+		root2 := newRootCmd()
 		root2.SetArgs([]string{"remove", "-y", "-d", skillsDir, "alpha"})
 
 		if err := root2.Execute(); err != nil {
@@ -146,7 +146,7 @@ func TestRemove(t *testing.T) {
 			t.Fatalf("write lockfile: %v", err)
 		}
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"remove", "-d", filepath.Join(rootDir, "custom", "skills"), "beta"})
 
 		err := root.Execute()
@@ -170,7 +170,7 @@ func TestRemove(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"remove", "-d", skillsDir, "nonexistent"})
 
 		err := root.Execute()
@@ -183,7 +183,7 @@ func TestRemove(t *testing.T) {
 		t.Parallel()
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"remove", "-d", skillsDir, "alpha"})
 
 		err := root.Execute()
@@ -200,7 +200,7 @@ func TestRemove(t *testing.T) {
 		dirA := filepath.Join(rootDir, ".agents", "skills")
 		custom := filepath.Join(rootDir, "custom", "skills")
 
-		content, err := skill.InjectSourceMetadata("# Beta\n", skill.SourceMetadata{
+		content, err := domain.InjectSourceMetadata("# Beta\n", domain.SourceMetadata{
 			RepoURL: "https://github.com/h3y6e/spec-skills",
 			Ref:     "refs/tags/v1.0.0",
 			TreeSHA: "abc123",
@@ -229,7 +229,7 @@ func TestRemove(t *testing.T) {
 		}
 
 		// Act
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"remove", "-y", "-d", custom, "beta"})
 
 		if err := root.Execute(); err != nil {
@@ -265,7 +265,7 @@ func TestRemoveConfirmation(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"remove", "--dry-run", "-d", skillsDir, "alpha"})
 
@@ -291,7 +291,7 @@ func TestRemoveConfirmation(t *testing.T) {
 		skillsDir := filepath.Join(t.TempDir(), "skills")
 		writeTrackedSkill(t, skillsDir, "alpha")
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&bytes.Buffer{})
 		root.SetArgs([]string{"remove", "-d", skillsDir, "alpha"})
 
@@ -314,7 +314,7 @@ func TestRemoveConfirmation(t *testing.T) {
 		skillsDir := filepath.Join(t.TempDir(), "skills")
 		writeTrackedSkill(t, skillsDir, "alpha")
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&bytes.Buffer{})
 		root.SetErr(&bytes.Buffer{})
 		root.SetIn(strings.NewReader("n\n"))
@@ -341,7 +341,7 @@ func TestRemoveConfirmation(t *testing.T) {
 
 		stdin, _ := io.Pipe()
 		ctx, cancel := context.WithCancel(t.Context())
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&bytes.Buffer{})
 		root.SetErr(&bytes.Buffer{})
 		root.SetIn(stdin)
@@ -367,7 +367,7 @@ func TestRemoveConfirmation(t *testing.T) {
 		skillsDir := filepath.Join(t.TempDir(), "skills")
 		writeTrackedSkill(t, skillsDir, "alpha")
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&bytes.Buffer{})
 		root.SetErr(&bytes.Buffer{})
 		root.SetIn(strings.NewReader("y\n"))
@@ -389,7 +389,7 @@ func TestRemoveConfirmation(t *testing.T) {
 func writeTrackedSkill(t *testing.T, skillsDir, name string) {
 	t.Helper()
 
-	content, err := skill.InjectSourceMetadata("# "+name+"\n", skill.SourceMetadata{
+	content, err := domain.InjectSourceMetadata("# "+name+"\n", domain.SourceMetadata{
 		RepoURL: "https://github.com/h3y6e/spec-skills",
 		Ref:     "refs/tags/v1.0.0",
 		TreeSHA: "abc123",

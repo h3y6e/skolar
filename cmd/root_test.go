@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/h3y6e/skolar/cmd"
 )
 
 func decodeRecord(t *testing.T, data []byte, key string) []map[string]any {
@@ -172,7 +170,7 @@ func TestFlagsFromEnv(t *testing.T) {
 }
 
 func TestNewRootCmdRegistersCoreCommands(t *testing.T) {
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 
 	if got, want := root.Use, "skolar"; got != want {
 		t.Fatalf("Use = %q, want %q", got, want)

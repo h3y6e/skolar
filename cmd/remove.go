@@ -1,12 +1,12 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
-	"os"
-	"slices"
+	"path/filepath"
 
-	"github.com/h3y6e/skolar/internal/lock"
-	"github.com/h3y6e/skolar/internal/skill"
+	"github.com/h3y6e/skolar/internal/domain"
+	"github.com/h3y6e/skolar/internal/port"
 	"github.com/spf13/cobra"
 )
 
@@ -16,7 +16,7 @@ type removeOptions struct {
 	yes    bool
 }
 
-func newRemoveCmd() *cobra.Command {
+func newRemoveCmd(open Opener) *cobra.Command {
 	var opts removeOptions
 
 	c := &cobra.Command{
@@ -27,10 +27,10 @@ func newRemoveCmd() *cobra.Command {
 
 'spec-*' のような glob でもインストール済みのスキルを指定できる`,
 		Args: usageArgs(cobra.MatchAll(cobra.MinimumNArgs(1), func(_ *cobra.Command, args []string) error {
-			return skill.CheckPatterns(args)
+			return domain.CheckPatterns(args)
 		})),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runRemove(cmd, args, opts)
+			return runRemove(cmd, open, args, opts)
 		},
 	}
 
@@ -41,61 +41,33 @@ func newRemoveCmd() *cobra.Command {
 	return c
 }
 
-func runRemove(cmd *cobra.Command, patterns []string, opts removeOptions) error {
-	inv, err := loadInventory(opts.dir)
-	if err != nil {
-		return err
-	}
+func runRemove(cmd *cobra.Command, open Opener, patterns []string, opts removeOptions) error {
+	svc, closeFn := open(opts.dir)
+	defer func() { _ = closeFn() }()
 
-	var skillNames []string
+	dir := filepath.Clean(opts.dir)
 
-	for _, p := range patterns {
-		matched := slices.DeleteFunc(inv.names(), func(name string) bool { return !skill.Selected([]string{p}, name) })
-		if len(matched) == 0 {
-			return &cliError{
-				code: codeSkillNotFound,
-				err:  fmt.Errorf("スキル %q が %q に見つかりません", p, inv.layout.Dir),
-				fix:  "skolar list --dir " + inv.layout.Dir,
+	err := svc.Remove(cmd.Context(), port.RemoveRequest{
+		Patterns: patterns,
+		Confirm: func(names []string) (bool, error) {
+			for _, name := range names {
+				fmt.Fprintf(cmd.OutOrStdout(), "削除 %s\n", skillDir(dir, name))
 			}
-		}
 
-		skillNames = append(skillNames, matched...)
-	}
+			if opts.dryRun {
+				return false, nil
+			}
 
-	slices.Sort(skillNames)
-	skillNames = slices.Compact(skillNames)
-
-	for _, name := range skillNames {
-		fmt.Fprintf(cmd.OutOrStdout(), "削除 %s\n", inv.layout.SkillDir(name))
-	}
-
-	if opts.dryRun {
-		return nil
-	}
-
-	if err := approve(cmd, opts.yes, "これらのスキルを削除しますか?"); err != nil {
-		return err
-	}
-
-	for _, name := range skillNames {
-		if err := os.RemoveAll(inv.layout.SkillDir(name)); err != nil {
-			return fmt.Errorf("スキルディレクトリ %q の削除: %w", name, err)
+			return true, approve(cmd, opts.yes, "これらのスキルを削除しますか?")
+		},
+	})
+	if notFound, ok := errors.AsType[*port.SkillNotFoundError](err); ok {
+		return &cliError{
+			code: codeSkillNotFound,
+			err:  fmt.Errorf("スキル %q が %q に見つかりません", notFound.Pattern, dir),
+			fix:  "skolar list --dir " + dir,
 		}
 	}
 
-	if !slices.ContainsFunc(skillNames, inv.locked) {
-		return nil
-	}
-
-	if err := skill.UpdateLock(inv.layout, func(f *lock.File) error {
-		for _, name := range skillNames {
-			delete(f.Skills, name)
-		}
-
-		return nil
-	}); err != nil {
-		return fmt.Errorf("ロックファイルの書き込み: %w", err)
-	}
-
-	return nil
+	return err
 }

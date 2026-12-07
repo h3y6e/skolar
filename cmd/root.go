@@ -6,26 +6,26 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"strings"
 	"syscall"
 
-	"github.com/h3y6e/skolar/internal/lock"
-	"github.com/h3y6e/skolar/internal/skill"
+	"github.com/h3y6e/skolar/internal/domain"
+	"github.com/h3y6e/skolar/internal/port"
 	cobra_usage "github.com/jdx/usage/integrations/cobra"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
 
-// NewUpstreamFuncs はテストで差し替えられる (IsTTY と同じ方式)
-var NewUpstreamFuncs = skill.NewUpstreamFuncs
+// Opener はスキルディレクトリ dir を管理するサービスと、使い終えたときに呼ぶ関数を返す
+type Opener func(dir string) (port.SkillService, func() error)
 
 // NewRootCmd は skolar のコマンドツリーを組み立てる
-func NewRootCmd(version string) *cobra.Command {
+func NewRootCmd(version string, open Opener) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "skolar",
 		Short: "プロジェクトで使うエージェントスキルを管理する",
@@ -51,18 +51,18 @@ func NewRootCmd(version string) *cobra.Command {
 	}
 	root.SetFlagErrorFunc(usageError)
 
-	root.AddCommand(newAddCmd())
-	root.AddCommand(newUpdateCmd())
-	root.AddCommand(newListCmd())
-	root.AddCommand(newRemoveCmd())
-	root.AddCommand(newVerifyCmd())
+	root.AddCommand(newAddCmd(open))
+	root.AddCommand(newUpdateCmd(open))
+	root.AddCommand(newListCmd(open))
+	root.AddCommand(newRemoveCmd(open))
+	root.AddCommand(newVerifyCmd(open))
 
 	return root
 }
 
 // Execute は CLI を実行し、プロセスの終了ステータスを返す
-func Execute(version string) int {
-	root := NewRootCmd(version)
+func Execute(version string, open Opener) int {
+	root := NewRootCmd(version, open)
 	if slices.Contains(os.Args[1:], "--usage-spec") {
 		fmt.Print(cobra_usage.Generate(root))
 		return 0
@@ -170,7 +170,7 @@ func applyEnv(root *cobra.Command) error {
 	return nil
 }
 
-func printSkippedEntries(w io.Writer, skipped []skill.SkippedEntry) {
+func printSkippedEntries(w io.Writer, skipped []domain.SkippedEntry) {
 	for _, s := range skipped {
 		fmt.Fprintf(w, "warning: %q をスキップします (未対応のソース種別 %q)\n", s.SkillName, s.SourceType)
 	}
@@ -179,7 +179,7 @@ func printSkippedEntries(w io.Writer, skipped []skill.SkippedEntry) {
 func bindSkillFlag(c *cobra.Command, target *[]string, usage string) {
 	c.Flags().StringSliceVarP(target, "skill", "s", nil, usage+"。'spec-*' のような glob でも指定できる (複数指定可)")
 	c.PreRunE = func(c *cobra.Command, _ []string) error {
-		if err := skill.CheckPatterns(*target); err != nil {
+		if err := domain.CheckPatterns(*target); err != nil {
 			return usageError(c, err)
 		}
 
@@ -187,52 +187,14 @@ func bindSkillFlag(c *cobra.Command, target *[]string, usage string) {
 	}
 }
 
+const defaultDir = ".agents/skills"
+
 func bindDirFlag(c *cobra.Command, target *string) {
-	c.Flags().StringVarP(target, "dir", "d", lock.DefaultDir, "スキルのディレクトリ")
+	c.Flags().StringVarP(target, "dir", "d", defaultDir, "スキルのディレクトリ")
 }
 
-type inventory struct {
-	layout  lock.Layout
-	entries map[string]lock.Entry
-	foreign []skill.InstalledSkill
-}
-
-func loadInventory(dir string) (inventory, error) {
-	layout := lock.NewLayout(dir)
-
-	lf, err := skill.ReadLock(layout)
-	if err != nil {
-		return inventory{}, err
-	}
-
-	installed, err := skill.ScanInstalledSkills(layout.Dir)
-	if err != nil {
-		return inventory{}, err
-	}
-
-	entries := layout.Entries(lf)
-
-	return inventory{layout: layout, entries: entries, foreign: skill.UnmanagedSkills(installed, entries)}, nil
-}
-
-func (inv inventory) locked(name string) bool {
-	_, ok := inv.entries[name]
-	return ok
-}
-
-func (inv inventory) names() []string {
-	names := slices.Collect(maps.Keys(inv.entries))
-	for _, s := range inv.foreign {
-		names = append(names, s.Name)
-	}
-
-	slices.Sort(names)
-
-	return slices.Compact(names)
-}
-
-func (inv inventory) recorded(name string) bool {
-	return inv.locked(name) || slices.ContainsFunc(inv.foreign, func(s skill.InstalledSkill) bool { return s.Name == name })
+func skillDir(dir, name string) string {
+	return filepath.Join(filepath.Clean(dir), name)
 }
 
 func resolveVersion(version string) string {

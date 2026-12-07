@@ -2,7 +2,6 @@ package cmd_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,10 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h3y6e/skolar/cmd"
-	"github.com/h3y6e/skolar/internal/git"
 	"github.com/h3y6e/skolar/internal/lock"
-	"github.com/h3y6e/skolar/internal/skill"
 	"github.com/h3y6e/skolar/internal/testutil"
 )
 
@@ -34,7 +30,7 @@ func runVerifyJSON(t *testing.T, dir string, args ...string) (verifyRecord, erro
 
 	var out bytes.Buffer
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetOut(&out)
 	root.SetArgs(append([]string{"verify", "--json", "-d", dir}, args...))
 	err := root.Execute()
@@ -50,7 +46,7 @@ func runVerifyJSON(t *testing.T, dir string, args ...string) (verifyRecord, erro
 func addSkills(t *testing.T, args ...string) {
 	t.Helper()
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetArgs(append([]string{"add", "-y"}, args...))
 
 	if err := root.Execute(); err != nil {
@@ -296,23 +292,12 @@ func TestVerifySkillFilter(t *testing.T) {
 
 		addSkills(t, "-s", "alpha", "-d", dir, bareURL)
 
-		orig := cmd.NewUpstreamFuncs
-		cmd.NewUpstreamFuncs = func(ctx context.Context, c *git.Cache) skill.UpstreamFuncs {
-			fns := orig(ctx, c)
-			fns.FetchTrees = func(string, []string) map[string]error {
-				t.Error("verify fetched a skill that -s did not select")
-				return nil
-			}
-
-			return fns
-		}
-
-		t.Cleanup(func() { cmd.NewUpstreamFuncs = orig })
+		stubGHTree(t, func(string, []string) { t.Error("verify fetched a skill that -s did not select") })
 
 		// Act
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"verify", "-s", "alpha", "-d", dir})
 		err := root.Execute()
@@ -338,7 +323,7 @@ func TestVerifyFix(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"verify", "--json", "-d", dir})
 

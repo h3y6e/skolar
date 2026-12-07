@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/h3y6e/skolar/internal/skill"
+	"github.com/h3y6e/skolar/internal/domain"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -86,21 +86,21 @@ func writeRecord(w io.Writer, key string, value any, err error) error {
 }
 
 type updateResult struct {
-	SkillName    string       `json:"skillName"`
-	Status       skill.Status `json:"status"`
-	Source       string       `json:"source"`
-	Ref          string       `json:"ref,omitempty"`
-	Path         string       `json:"path,omitempty"`
-	PreviousPath string       `json:"previousPath,omitempty"`
-	CurrentHash  string       `json:"currentHash,omitempty"`
-	LatestHash   string       `json:"latestHash,omitempty"`
-	Diff         *diffStat    `json:"diff,omitempty"`
-	Reason       string       `json:"reason,omitempty"`
-	Applied      bool         `json:"applied,omitempty"`
+	SkillName    string        `json:"skillName"`
+	Status       domain.Status `json:"status"`
+	Source       string        `json:"source"`
+	Ref          string        `json:"ref,omitempty"`
+	Path         string        `json:"path,omitempty"`
+	PreviousPath string        `json:"previousPath,omitempty"`
+	CurrentHash  string        `json:"currentHash,omitempty"`
+	LatestHash   string        `json:"latestHash,omitempty"`
+	Diff         *diffStat     `json:"diff,omitempty"`
+	Reason       string        `json:"reason,omitempty"`
+	Applied      bool          `json:"applied,omitempty"`
 	reinstall    string
 }
 
-func newUpdateResult(c skill.UpdateCandidate) updateResult {
+func newUpdateResult(c domain.UpdateCandidate) updateResult {
 	return updateResult{
 		SkillName:    c.SkillName,
 		Status:       c.Status,

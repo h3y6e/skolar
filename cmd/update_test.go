@@ -19,7 +19,7 @@ func updatedNames(t *testing.T, args ...string) []string {
 
 	var out bytes.Buffer
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetOut(&out)
 	root.SetArgs(args)
 
@@ -43,7 +43,7 @@ func TestUpdateFlags(t *testing.T) {
 	t.Run("--skill フラグが登録されている", func(t *testing.T) {
 		t.Parallel()
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		updateCmd, _, _ := root.Find([]string{"update"})
 
 		flag := updateCmd.Flags().Lookup("skill")
@@ -55,7 +55,7 @@ func TestUpdateFlags(t *testing.T) {
 	t.Run("-s の短縮形が使える", func(t *testing.T) {
 		t.Parallel()
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		updateCmd, _, _ := root.Find([]string{"update"})
 
 		flag := updateCmd.Flags().ShorthandLookup("s")
@@ -67,7 +67,7 @@ func TestUpdateFlags(t *testing.T) {
 	t.Run("--dir フラグが登録されている", func(t *testing.T) {
 		t.Parallel()
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		updateCmd, _, _ := root.Find([]string{"update"})
 
 		flag := updateCmd.Flags().Lookup("dir")
@@ -79,7 +79,7 @@ func TestUpdateFlags(t *testing.T) {
 	t.Run("--yes フラグが登録されている", func(t *testing.T) {
 		t.Parallel()
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		updateCmd, _, _ := root.Find([]string{"update"})
 
 		flag := updateCmd.Flags().Lookup("yes")
@@ -102,7 +102,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root1 := cmd.NewRootCmd("test")
+		root1 := newRootCmd()
 		root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 		if err := root1.Execute(); err != nil {
@@ -157,7 +157,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"update", "-y", "-d", dirA})
 
@@ -189,7 +189,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root1 := cmd.NewRootCmd("test")
+		root1 := newRootCmd()
 		root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 		if err := root1.Execute(); err != nil {
@@ -214,7 +214,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 		// Act
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetErr(&out)
 		root.SetArgs([]string{"update", "-y", "-d", skillsDir})
 		err := root.Execute()
@@ -233,7 +233,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root1 := cmd.NewRootCmd("test")
+		root1 := newRootCmd()
 		root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 		if err := root1.Execute(); err != nil {
@@ -257,7 +257,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root2 := cmd.NewRootCmd("test")
+		root2 := newRootCmd()
 		root2.SetOut(&out)
 		root2.SetArgs([]string{"update", "-s", "alpha", "-y", "-d", skillsDir})
 
@@ -280,14 +280,14 @@ func TestUpdateSkillFilter(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root1 := cmd.NewRootCmd("test")
+		root1 := newRootCmd()
 		root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 		if err := root1.Execute(); err != nil {
 			t.Fatalf("add 1 error: %v", err)
 		}
 
-		root2 := cmd.NewRootCmd("test")
+		root2 := newRootCmd()
 		root2.SetArgs([]string{"add", "-d", skillsDir, bareURL2})
 
 		if err := root2.Execute(); err != nil {
@@ -296,7 +296,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root3 := cmd.NewRootCmd("test")
+		root3 := newRootCmd()
 		root3.SetOut(&out)
 		root3.SetArgs([]string{"update", "-y", "-d", skillsDir, bareURL2})
 
@@ -348,7 +348,7 @@ func TestUpdateSkillFilter(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"update", "-y", "-d", skillsDir, bareURLWithRefs + "#feature/install"})
 
@@ -407,7 +407,7 @@ func TestUpdateNoChanges(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-	root1 := cmd.NewRootCmd("test")
+	root1 := newRootCmd()
 	root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 	if err := root1.Execute(); err != nil {
@@ -416,7 +416,7 @@ func TestUpdateNoChanges(t *testing.T) {
 
 	var out bytes.Buffer
 
-	root2 := cmd.NewRootCmd("test")
+	root2 := newRootCmd()
 	root2.SetOut(&out)
 	root2.SetArgs([]string{"update", "-y", "-d", skillsDir})
 
@@ -463,7 +463,7 @@ func TestUpdateApply(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"update", "-y", "-d", skillsDir})
 
@@ -519,7 +519,7 @@ func TestUpdateApply(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"update", "-d", skillsDir})
 
@@ -568,7 +568,7 @@ func TestUpdateApply(t *testing.T) {
 			t.Fatalf("write lockfile: %v", err)
 		}
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"update", "-s", "alpha", "-y", "-d", skillsDir})
 
 		if err := root.Execute(); err != nil {
@@ -619,7 +619,7 @@ func TestUpdateIntegration(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root1 := cmd.NewRootCmd("test")
+		root1 := newRootCmd()
 		root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 		if err := root1.Execute(); err != nil {
@@ -635,7 +635,7 @@ func TestUpdateIntegration(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root2 := cmd.NewRootCmd("test")
+		root2 := newRootCmd()
 		root2.SetOut(&out)
 		root2.SetArgs([]string{"update", "-y", "-d", skillsDir})
 
@@ -683,7 +683,7 @@ func TestUpdateIntegration(t *testing.T) {
 
 		var out, errOut bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetErr(&errOut)
 		root.SetArgs([]string{"update", "-y", "-d", skillsDir})
@@ -729,7 +729,7 @@ func TestUpdateIntegration(t *testing.T) {
 
 		var out, errOut bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetErr(&errOut)
 		root.SetArgs([]string{"update", "--dry-run", "-d", skillsDir})
@@ -781,7 +781,7 @@ func TestUpdateIntegration(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"update", "-d", skillsDir})
 
