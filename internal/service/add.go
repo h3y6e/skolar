@@ -17,7 +17,8 @@ func (s *Service) Add(ctx context.Context, req port.AddRequest) error {
 		return err
 	}
 
-	if _, err := s.load(ctx); err != nil {
+	all, err := s.load(ctx)
+	if err != nil {
 		return err
 	}
 
@@ -32,7 +33,7 @@ func (s *Service) Add(ctx context.Context, req port.AddRequest) error {
 	}
 
 	req.Status("取得中: " + ref.CanonicalSource)
-	snap, err := s.stores[i].Upstream.Latest(ctx, ref.Raw)
+	snap, err := s.stores[i].upstream.Latest(ctx, ref.Raw)
 
 	req.Status("")
 
@@ -40,14 +41,18 @@ func (s *Service) Add(ctx context.Context, req port.AddRequest) error {
 		return fmt.Errorf("%s の取得: %w", ref.CanonicalSource, err)
 	}
 
-	discovered, err := domain.DiscoverSkills(snap.FS)
+	discovered, err := discover(snap, req.Skills)
 	if err != nil {
-		return fmt.Errorf("スキルの探索: %w", err)
+		return err
 	}
 
-	discovered = domain.FilterDiscoveredSkills(discovered, req.Skills)
-	if len(discovered) == 0 {
-		return errors.New("インストールするスキルが見つかりません")
+	names := make([]string, len(discovered))
+	for j, d := range discovered {
+		names[j] = d.Name
+	}
+
+	if err := s.managed(all, names); err != nil {
+		return err
 	}
 
 	plan := make([]port.Install, len(discovered))
@@ -89,4 +94,18 @@ func newRecords(w port.RecordWriter, snap domain.Snapshot, src domain.Source, di
 	}
 
 	return srcs, records, nil
+}
+
+func discover(snap domain.Snapshot, skills []string) ([]domain.DiscoveredSkill, error) {
+	discovered, err := domain.DiscoverSkills(snap.FS)
+	if err != nil {
+		return nil, fmt.Errorf("スキルの探索: %w", err)
+	}
+
+	discovered = domain.FilterDiscoveredSkills(discovered, skills)
+	if len(discovered) == 0 {
+		return nil, errors.New("インストールするスキルが見つかりません")
+	}
+
+	return discovered, nil
 }

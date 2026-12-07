@@ -2,7 +2,11 @@ package domain
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 )
 
@@ -181,4 +185,88 @@ func changedFiles(want, got map[string][]byte) []string {
 	slices.Sort(diff)
 
 	return diff
+}
+
+// FileHashes は microsoft/apm が apm.lock.yaml の deployed_file_hashes に記録するファイルごとの
+// "sha256:<hex>" で、キーはスキルのディレクトリからの相対パスである
+type FileHashes map[string]string
+
+// String はパスと値を並べたものの SHA-256 の 16 進表記である
+func (h FileHashes) String() string {
+	sum := sha256.New()
+	for _, p := range slices.Sorted(maps.Keys(h)) {
+		_, _ = fmt.Fprintf(sum, "%s\x00%s\n", p, h[p])
+	}
+
+	return hex.EncodeToString(sum.Sum(nil))
+}
+
+// Rev は空を返す。ファイルのハッシュからは上流の内容を特定できない
+func (FileHashes) Rev() string { return "" }
+
+// Sum は dir のスキルをインストールされる形で読み、ファイルごとのハッシュを計算する
+func (FileHashes) Sum(snap Snapshot, dir string) (Integrity, error) {
+	content, err := snap.Content(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := InstalledFiles(content)
+	if err != nil {
+		return nil, err
+	}
+
+	h := FileHashes{}
+	for p, data := range files {
+		h[p] = fileHash(data)
+	}
+
+	return h, nil
+}
+
+// Normalize は content をそのまま返す。ハッシュはスキルの内容に書き込まれない
+func (FileHashes) Normalize(_, content fs.FS) (fs.FS, error) { return content, nil }
+
+// Verify はインストール済みのファイルのハッシュをオフラインで記録と比べる。記録にないファイルも変更として報告する
+func (h FileHashes) Verify(installed fs.FS, _ func() (fs.FS, error)) Verification {
+	if len(h) == 0 {
+		return Verification{Status: VerifyUnverifiable, Reason: "ファイルのハッシュが記録されていません"}
+	}
+
+	files, err := InstalledFiles(installed)
+	if err != nil {
+		return unverifiable(err)
+	}
+
+	var changed []string
+
+	for p, want := range h {
+		if data, ok := files[p]; !ok || fileHash(data) != want {
+			changed = append(changed, p)
+		}
+	}
+
+	for p := range files {
+		if _, ok := h[p]; !ok {
+			changed = append(changed, p)
+		}
+	}
+
+	if len(changed) > 0 {
+		slices.Sort(changed)
+		return Verification{Status: VerifyModified, Files: changed}
+	}
+
+	return Verification{Status: VerifyVerified}
+}
+
+// fileHash は apm と同じく、NUL を含まないファイルは CRLF を LF にしてからハッシュする
+func fileHash(data []byte) string {
+	if !bytes.Contains(data, []byte{0}) {
+		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	}
+
+	sum := sha256.Sum256(data)
+
+	return "sha256:" + hex.EncodeToString(sum[:])
 }

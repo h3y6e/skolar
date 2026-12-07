@@ -50,11 +50,15 @@ type UpdateCandidate struct {
 	Record Record
 	// Content は更新を適用したときにインストールする内容である
 	Content fs.FS
+	// LatestCommit は確認した上流のコミットである
+	LatestCommit string
+	// Manager は記録を書き換えられないスキルを管理しているツールの名前である
+	Manager string
 }
 
 // Applicable は update がインストール済みのスキルを置き換えるかを返す
 func (c UpdateCandidate) Applicable() bool {
-	return c.Status == StatusUpdateAvailable || c.Status == StatusMoved
+	return c.Manager == "" && (c.Status == StatusUpdateAvailable || c.Status == StatusMoved)
 }
 
 // SkippedEntry は未対応のソース種別のためスキップした記録である

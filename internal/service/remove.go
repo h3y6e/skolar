@@ -17,24 +17,14 @@ func (s *Service) Remove(ctx context.Context, req port.RemoveRequest) error {
 		return err
 	}
 
-	var names []string
-
-	for _, p := range req.Patterns {
-		n := len(names)
-
-		for _, r := range all {
-			if domain.Selected([]string{p}, r.Name) {
-				names = append(names, r.Name)
-			}
-		}
-
-		if len(names) == n {
-			return &port.SkillNotFoundError{Pattern: p}
-		}
+	names, err := match(all, req.Patterns)
+	if err != nil {
+		return err
 	}
 
-	slices.Sort(names)
-	names = slices.Compact(names)
+	if err := s.managed(all, names); err != nil {
+		return err
+	}
 
 	if ok, err := req.Confirm(names); !ok || err != nil {
 		return err
@@ -52,9 +42,9 @@ func (s *Service) Remove(ctx context.Context, req port.RemoveRequest) error {
 	}
 
 	for _, i := range slices.Sorted(maps.Keys(byStore)) {
-		w, ok := s.stores[i].Records.(port.RecordWriter)
-		if !ok {
-			return fmt.Errorf("読み取り専用の記録は削除できません: %v", byStore[i])
+		w := s.stores[i].writer
+		if w == nil {
+			return fmt.Errorf("%s が管理する記録は削除できません: %v", s.stores[i].manager(), byStore[i])
 		}
 
 		if err := w.Delete(ctx, byStore[i]); err != nil {
@@ -63,4 +53,26 @@ func (s *Service) Remove(ctx context.Context, req port.RemoveRequest) error {
 	}
 
 	return nil
+}
+
+func match(all []owned, patterns []string) ([]string, error) {
+	var names []string
+
+	for _, p := range patterns {
+		n := len(names)
+
+		for _, r := range all {
+			if domain.Selected([]string{p}, r.Name) {
+				names = append(names, r.Name)
+			}
+		}
+
+		if len(names) == n {
+			return nil, &port.SkillNotFoundError{Pattern: p}
+		}
+	}
+
+	slices.Sort(names)
+
+	return slices.Compact(names), nil
 }

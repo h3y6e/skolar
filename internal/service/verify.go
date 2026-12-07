@@ -52,7 +52,7 @@ func (s *Service) Verify(ctx context.Context, skills []string) ([]domain.VerifyR
 
 func (s *Service) verify(ctx context.Context, r owned, src *recordedSource) domain.VerifyResult {
 	result := domain.VerifyResult{SkillName: r.Name, Source: r.Source.Repo}
-	if r.Upstream == r.Name {
+	if result.ManagedBy = s.stores[r.store].manager(); result.ManagedBy == "" && r.Upstream == r.Name {
 		result.Reinstall = r.Source.Input()
 	}
 
@@ -89,7 +89,7 @@ func (src *recordedSource) content(ctx context.Context, r owned) (fs.FS, error) 
 
 	if rev := r.Integrity.Rev(); rev != "" {
 		t, _ := src.fetched.do(key, func() (trees, error) {
-			fsys, errs := src.s.stores[r.store].Upstream.Tree(ctx, key.input, src.revs[key]...)
+			fsys, errs := src.s.stores[r.store].upstream.Tree(ctx, key.input, src.revs[key]...)
 			return trees{fsys, errs}, nil
 		})
 		if err := t.errs[rev]; err != nil {

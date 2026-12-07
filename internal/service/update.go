@@ -56,7 +56,7 @@ func (s *Service) PlanUpdate(ctx context.Context, req port.UpdateRequest) (port.
 				SkillName: r.Name, UpstreamName: r.Upstream, Status: domain.StatusLocal, Reason: r.Source.Repo,
 			})
 		case r.Invalid != "":
-			plan.Candidates = append(plan.Candidates, failed(r, r.Invalid))
+			plan.Candidates = append(plan.Candidates, s.failed(r, r.Invalid))
 		default:
 			key := sourceKey{r.store, r.Source.Input()}
 			if _, ok := groups[key]; !ok {
@@ -149,10 +149,12 @@ func (s *Service) diff(integrity domain.Integrity, c domain.UpdateCandidate) (do
 	return domain.DiffStat(want, installed)
 }
 
-func candidate(r owned) domain.UpdateCandidate {
+func (s *Service) candidate(r owned) domain.UpdateCandidate {
 	c := domain.UpdateCandidate{
 		SkillName: r.Name, UpstreamName: r.Upstream, Source: r.Source.Repo, CurrentHash: r.Integrity.String(), Record: r.Record,
 	}
+
+	c.Manager = s.stores[r.store].manager()
 	if r.Source.Resolved == "" {
 		c.Ref = r.Source.Ref
 	}
@@ -160,15 +162,15 @@ func candidate(r owned) domain.UpdateCandidate {
 	return c
 }
 
-func failed(r owned, reason string) domain.UpdateCandidate {
-	c := candidate(r)
+func (s *Service) failed(r owned, reason string) domain.UpdateCandidate {
+	c := s.candidate(r)
 	c.Status, c.Reason = domain.StatusCheckFailed, reason
 
 	return c
 }
 
 func (s *Service) fetch(ctx context.Context, key sourceKey) (domain.Snapshot, []domain.DiscoveredSkill, error) {
-	snap, err := s.stores[key.store].Upstream.Latest(ctx, key.input)
+	snap, err := s.stores[key.store].upstream.Latest(ctx, key.input)
 	if err != nil {
 		return domain.Snapshot{}, nil, fmt.Errorf("%s の取得: %w", key.input, err)
 	}
@@ -187,7 +189,7 @@ func (s *Service) resolveGroup(ctx context.Context, key sourceKey, group []owned
 	snap, upstream, err := s.fetch(ctx, key)
 	if err != nil {
 		for _, r := range group {
-			candidates = append(candidates, failed(r, err.Error()))
+			candidates = append(candidates, s.failed(r, err.Error()))
 		}
 
 		return candidates
@@ -196,7 +198,7 @@ func (s *Service) resolveGroup(ctx context.Context, key sourceKey, group []owned
 	refused := false
 
 	for _, r := range group {
-		c := candidate(r)
+		c := s.candidate(r)
 		if r.Source.Resolved != "" {
 			c.Ref = snap.Ref
 		}
@@ -214,7 +216,7 @@ func (s *Service) resolveGroup(ctx context.Context, key sourceKey, group []owned
 
 	domain.SortCandidates(candidates)
 
-	if refused {
+	if refused || s.stores[key.store].manager() != "" {
 		return candidates
 	}
 
@@ -263,7 +265,7 @@ func resolve(c domain.UpdateCandidate, r owned, snap domain.Snapshot, upstream [
 		return c
 	}
 
-	c.Path, c.LatestHash = up.Path, latest.String()
+	c.Path, c.LatestHash, c.LatestCommit = up.Path, latest.String(), snap.Commit
 	c.Status, c.PreviousPath = domain.ChangeStatus(recorded, up.Path, latest.String() != r.Integrity.String())
 
 	if !c.Applicable() {

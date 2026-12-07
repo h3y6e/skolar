@@ -19,6 +19,8 @@ type VerifyResult struct {
 	Source    string       `json:"source"`
 	Files     []string     `json:"files,omitempty"`
 	Reason    string       `json:"reason,omitempty"`
+	// ManagedBy は記録を書き換えられないスキルを管理しているツールの名前である
+	ManagedBy string `json:"managedBy,omitempty"`
 	// Reinstall は記録どおりにスキルを復元する add の引数である。add は別名で
 	// インストールできないので、ソースと違う名前のスキルでは空である
 	Reinstall string `json:"-"`

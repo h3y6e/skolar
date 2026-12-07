@@ -97,11 +97,14 @@ type updateResult struct {
 	Diff         *diffStat     `json:"diff,omitempty"`
 	Reason       string        `json:"reason,omitempty"`
 	Applied      bool          `json:"applied,omitempty"`
+	Commit       string        `json:"commit,omitempty"`
+	LatestCommit string        `json:"latestCommit,omitempty"`
+	ManagedBy    string        `json:"managedBy,omitempty"`
 	reinstall    string
 }
 
 func newUpdateResult(c domain.UpdateCandidate) updateResult {
-	return updateResult{
+	r := updateResult{
 		SkillName:    c.SkillName,
 		Status:       c.Status,
 		Source:       c.Source,
@@ -111,8 +114,15 @@ func newUpdateResult(c domain.UpdateCandidate) updateResult {
 		CurrentHash:  c.CurrentHash,
 		LatestHash:   c.LatestHash,
 		Reason:       c.Reason,
+		ManagedBy:    c.Manager,
 		reinstall:    c.Reinstall,
 	}
+
+	if c.Manager != "" {
+		r.Commit, r.LatestCommit = c.Record.Source.Commit, c.LatestCommit
+	}
+
+	return r
 }
 
 type diffStat struct {
