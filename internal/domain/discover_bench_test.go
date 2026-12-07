@@ -3,8 +3,8 @@ package domain_test
 import (
 	"testing"
 
+	"github.com/h3y6e/skolar/internal/adapter/driven/git"
 	"github.com/h3y6e/skolar/internal/domain"
-	"github.com/h3y6e/skolar/internal/git"
 	"github.com/h3y6e/skolar/internal/testutil"
 )
 
