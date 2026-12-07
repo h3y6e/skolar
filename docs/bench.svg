@@ -1,14 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" height="330" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 414" width="900" height="414" role="img" aria-labelledby="t d">
   <title id="t">インストール済みスキルの更新時間</title>
-  <desc id="d">2 回目以降: skolar 0.28 s · skills 0.61 s。linux/amd64 · AMD EPYC 7763 64-Core Processor                 上で skolar 85eb01b · skills 1.7.1 · gh skill 2.102.0 を使い、5 回実行した実時間の中央値。初回は空のキャッシュから、2 回目以降は初回が埋めたキャッシュから始める。
-skills-lock.json プロジェクトへのインストール、skolar: 2 回目以降 0.31 s、初回 0.78 s
-skills-lock.json プロジェクトへのインストール、skills: 2 回目以降 0.78 s、初回 0.77 s
-gh skill ディレクトリへのインストール、skolar: 2 回目以降 0.30 s、初回 0.72 s
-gh skill ディレクトリへのインストール、gh skill: 2 回目以降 2.22 s、初回 2.18 s
-skills-lock.json プロジェクトの更新、skolar: 2 回目以降 0.28 s、初回 0.73 s
-skills-lock.json プロジェクトの更新、skills: 2 回目以降 0.61 s、初回 0.70 s
-gh skill ディレクトリの更新、skolar: 2 回目以降 0.29 s、初回 0.73 s
-gh skill ディレクトリの更新、gh skill: 2 回目以降 0.97 s、初回 0.81 s
+  <desc id="d">2 回目以降: skolar 1.05 s · gh skill 1.13 s。darwin/arm64 · Apple M4 Max 上で skolar b115ba4 · skills 1.10.0 · gh skill 2.103.3 · apm 0.39.4 を使い、5 回実行した実時間の中央値。初回は空のキャッシュから、2 回目以降は初回が埋めたキャッシュから始める。
+skills-lock.json プロジェクトへのインストール、skolar: 2 回目以降 0.66 s、初回 1.53 s
+skills-lock.json プロジェクトへのインストール、skills: 2 回目以降 1.13 s、初回 1.10 s
+gh skill ディレクトリへのインストール、skolar: 2 回目以降 1.03 s、初回 1.83 s
+gh skill ディレクトリへのインストール、gh skill: 2 回目以降 3.13 s、初回 3.13 s
+skills-lock.json プロジェクトの更新、skolar: 2 回目以降 0.62 s、初回 1.46 s
+skills-lock.json プロジェクトの更新、skills: 2 回目以降 1.06 s、初回 1.12 s
+gh skill ディレクトリの更新、skolar: 2 回目以降 1.05 s、初回 1.83 s
+gh skill ディレクトリの更新、gh skill: 2 回目以降 1.13 s、初回 1.17 s
+apm.lock.yaml プロジェクトの更新、skolar: 2 回目以降 0.73 s、初回 1.46 s
+apm.lock.yaml プロジェクトの更新、apm: 2 回目以降 1.90 s、初回 3.76 s
 </desc>
   <style>
     text { white-space: pre; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif; font-size: 13px; fill: #57575a; }
@@ -37,48 +39,89 @@ gh skill ディレクトリの更新、gh skill: 2 回目以降 0.97 s、初回 
       .other { fill: #76767a; }
     }
   </style>
-  <rect class="card" x=".5" y=".5" width="899" height="329"/>
-  <text class="corner" x="34" y="44">skolar 85eb01b · skills 1.7.1 · gh skill 2.102.0</text>
+  <rect class="card" x=".5" y=".5" width="899" height="413"/>
+  <text class="corner" x="34" y="44">skolar b115ba4 · skills 1.10.0 · gh skill 2.103.3 · apm 0.39.4</text>
   <text class="corner" x="806" y="44" text-anchor="end">2 回目以降</text>
   <text class="corner" x="866" y="44" text-anchor="end">初回</text>
   <text class="h" x="34" y="84">skills-lock.json プロジェクトの更新</text>
   <text class="mono" x="34" y="108">skolar</text>
-  <rect class="band" x="200" y="98" width="379" height="12" rx="3"/>
-  <rect class="skolar" x="200" y="98" width="147" height="12" rx="3"/>
-  <text class="mono value" x="806" y="108" text-anchor="end">0.28 s</text>
-  <text class="mono muted" x="866" y="108" text-anchor="end">0.73 s</text>
+  <rect class="band" x="200" y="98" width="189" height="12" rx="3"/>
+  <rect class="skolar" x="200" y="98" width="80" height="12" rx="3"/>
+  <text class="mono value" x="806" y="108" text-anchor="end">0.62 s</text>
+  <text class="mono muted" x="866" y="108" text-anchor="end">1.46 s</text>
   <text class="mono" x="34" y="134">skills</text>
-  <rect class="band" x="200" y="124" width="365" height="12" rx="3"/>
-  <rect class="other" x="200" y="124" width="319" height="12" rx="3"/>
-  <text class="mono" x="806" y="134" text-anchor="end">0.61 s</text>
-  <text class="mono muted" x="866" y="134" text-anchor="end">0.70 s</text>
+  <rect class="band" x="200" y="124" width="145" height="12" rx="3"/>
+  <rect class="other" x="200" y="124" width="138" height="12" rx="3"/>
+  <text class="mono" x="806" y="134" text-anchor="end">1.06 s</text>
+  <text class="mono muted" x="866" y="134" text-anchor="end">1.12 s</text>
   <text class="h" x="34" y="168">gh skill ディレクトリの更新</text>
   <text class="mono" x="34" y="192">skolar</text>
-  <rect class="band" x="200" y="182" width="381" height="12" rx="3"/>
-  <rect class="skolar" x="200" y="182" width="150" height="12" rx="3"/>
-  <text class="mono value" x="806" y="192" text-anchor="end">0.29 s</text>
-  <text class="mono muted" x="866" y="192" text-anchor="end">0.73 s</text>
+  <rect class="band" x="200" y="182" width="238" height="12" rx="3"/>
+  <rect class="skolar" x="200" y="182" width="136" height="12" rx="3"/>
+  <text class="mono value" x="806" y="192" text-anchor="end">1.05 s</text>
+  <text class="mono muted" x="866" y="192" text-anchor="end">1.83 s</text>
   <text class="mono" x="34" y="218">gh skill</text>
-  <rect class="band" x="200" y="208" width="422" height="12" rx="3"/>
-  <rect class="other" x="200" y="208" width="503" height="12" rx="3"/>
-  <text class="mono" x="806" y="218" text-anchor="end">0.97 s</text>
-  <text class="mono muted" x="866" y="218" text-anchor="end">0.81 s</text>
-  <line class="rule" x1="200" x2="720" y1="252" y2="252"/>
-  <path class="rule" d="M 200 252 V 260"/><text class="mono muted" x="200" y="274" text-anchor="middle">0.0 s</text>
-  <path class="rule" d="M 252 252 V 256"/>
-  <path class="rule" d="M 304 252 V 256"/>
-  <path class="rule" d="M 356 252 V 256"/>
-  <path class="rule" d="M 408 252 V 256"/>
-  <path class="rule" d="M 460 252 V 260"/><text class="mono muted" x="460" y="274" text-anchor="middle">0.5 s</text>
-  <path class="rule" d="M 512 252 V 256"/>
-  <path class="rule" d="M 564 252 V 256"/>
-  <path class="rule" d="M 616 252 V 256"/>
-  <path class="rule" d="M 668 252 V 256"/>
-  <path class="rule" d="M 720 252 V 260"/><text class="mono muted" x="720" y="274" text-anchor="middle">1.0 s</text>
-  <g transform="translate(34 306)">
+  <rect class="band" x="200" y="208" width="151" height="12" rx="3"/>
+  <rect class="other" x="200" y="208" width="147" height="12" rx="3"/>
+  <text class="mono" x="806" y="218" text-anchor="end">1.13 s</text>
+  <text class="mono muted" x="866" y="218" text-anchor="end">1.17 s</text>
+  <text class="h" x="34" y="252">apm.lock.yaml プロジェクトの更新</text>
+  <text class="mono" x="34" y="276">skolar</text>
+  <rect class="band" x="200" y="266" width="190" height="12" rx="3"/>
+  <rect class="skolar" x="200" y="266" width="94" height="12" rx="3"/>
+  <text class="mono value" x="806" y="276" text-anchor="end">0.73 s</text>
+  <text class="mono muted" x="866" y="276" text-anchor="end">1.46 s</text>
+  <text class="mono" x="34" y="302">apm</text>
+  <rect class="band" x="200" y="292" width="488" height="12" rx="3"/>
+  <rect class="other" x="200" y="292" width="246" height="12" rx="3"/>
+  <text class="mono" x="806" y="302" text-anchor="end">1.90 s</text>
+  <text class="mono muted" x="866" y="302" text-anchor="end">3.76 s</text>
+  <line class="rule" x1="200" x2="720" y1="336" y2="336"/>
+  <path class="rule" d="M 200 336 V 344"/><text class="mono muted" x="200" y="358" text-anchor="middle">0.0 s</text>
+  <path class="rule" d="M 213 336 V 340"/>
+  <path class="rule" d="M 226 336 V 340"/>
+  <path class="rule" d="M 239 336 V 340"/>
+  <path class="rule" d="M 252 336 V 340"/>
+  <path class="rule" d="M 265 336 V 344"/><text class="mono muted" x="265" y="358" text-anchor="middle">0.5 s</text>
+  <path class="rule" d="M 278 336 V 340"/>
+  <path class="rule" d="M 291 336 V 340"/>
+  <path class="rule" d="M 304 336 V 340"/>
+  <path class="rule" d="M 317 336 V 340"/>
+  <path class="rule" d="M 330 336 V 344"/><text class="mono muted" x="330" y="358" text-anchor="middle">1.0 s</text>
+  <path class="rule" d="M 343 336 V 340"/>
+  <path class="rule" d="M 356 336 V 340"/>
+  <path class="rule" d="M 369 336 V 340"/>
+  <path class="rule" d="M 382 336 V 340"/>
+  <path class="rule" d="M 395 336 V 344"/><text class="mono muted" x="395" y="358" text-anchor="middle">1.5 s</text>
+  <path class="rule" d="M 408 336 V 340"/>
+  <path class="rule" d="M 421 336 V 340"/>
+  <path class="rule" d="M 434 336 V 340"/>
+  <path class="rule" d="M 447 336 V 340"/>
+  <path class="rule" d="M 460 336 V 344"/><text class="mono muted" x="460" y="358" text-anchor="middle">2.0 s</text>
+  <path class="rule" d="M 473 336 V 340"/>
+  <path class="rule" d="M 486 336 V 340"/>
+  <path class="rule" d="M 499 336 V 340"/>
+  <path class="rule" d="M 512 336 V 340"/>
+  <path class="rule" d="M 525 336 V 344"/><text class="mono muted" x="525" y="358" text-anchor="middle">2.5 s</text>
+  <path class="rule" d="M 538 336 V 340"/>
+  <path class="rule" d="M 551 336 V 340"/>
+  <path class="rule" d="M 564 336 V 340"/>
+  <path class="rule" d="M 577 336 V 340"/>
+  <path class="rule" d="M 590 336 V 344"/><text class="mono muted" x="590" y="358" text-anchor="middle">3.0 s</text>
+  <path class="rule" d="M 603 336 V 340"/>
+  <path class="rule" d="M 616 336 V 340"/>
+  <path class="rule" d="M 629 336 V 340"/>
+  <path class="rule" d="M 642 336 V 340"/>
+  <path class="rule" d="M 655 336 V 344"/><text class="mono muted" x="655" y="358" text-anchor="middle">3.5 s</text>
+  <path class="rule" d="M 668 336 V 340"/>
+  <path class="rule" d="M 681 336 V 340"/>
+  <path class="rule" d="M 694 336 V 340"/>
+  <path class="rule" d="M 707 336 V 340"/>
+  <path class="rule" d="M 720 336 V 344"/><text class="mono muted" x="720" y="358" text-anchor="middle">4.0 s</text>
+  <g transform="translate(34 390)">
     <rect class="skolar" width="12" height="12" rx="3" y="-10"/><text class="corner" x="18">skolar</text>
     <rect class="other" width="12" height="12" rx="3" y="-10" x="96"/><text class="corner" x="114">他のツール</text>
     <rect class="band" width="12" height="12" rx="3" y="-10" x="196"/><text class="corner" x="214">初回</text>
   </g>
-  <text class="corner" x="866" y="306" text-anchor="end">linux/amd64</text>
+  <text class="corner" x="866" y="390" text-anchor="end">darwin/arm64</text>
 </svg>

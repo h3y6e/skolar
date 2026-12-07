@@ -22,6 +22,7 @@ var titles = map[string]string{
 	"Install/gh":     "gh skill ディレクトリへのインストール",
 	"Update/vercel":  "skills-lock.json プロジェクトの更新",
 	"Update/gh":      "gh skill ディレクトリの更新",
+	"Update/apm":     "apm.lock.yaml プロジェクトの更新",
 }
 
 type bar struct {

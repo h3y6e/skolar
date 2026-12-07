@@ -17,6 +17,20 @@ import (
 // fixtureV1 はフィクスチャリポジトリの最初のコミットで、alpha とルートのスキルが後のコミットで変わる
 const fixtureV1 = "a53fc53"
 
+// apmInstall は project に dep を targets へ配置する apm.yml を書き、apm install する
+func apmInstall(tb testing.TB, project, dep string, targets ...string) {
+	tb.Helper()
+
+	run(tb, project, "git", "init", "-q")
+
+	manifest := "name: probe\nversion: 0.1.0\ntargets: [" + strings.Join(targets, ", ") + "]\ndependencies:\n  apm:\n    - " + dep + "\n"
+	if err := os.WriteFile(filepath.Join(project, "apm.yml"), []byte(manifest), 0o644); err != nil {
+		tb.Fatal(err)
+	}
+
+	run(tb, project, "apm", "install")
+}
+
 // skolarFails は skolar が失敗することを確かめ、その標準エラー出力を返す
 func skolarFails(t *testing.T, dir string, args ...string) string {
 	t.Helper()
@@ -53,14 +67,7 @@ func trackDefaultBranch(t *testing.T, lockPath string) {
 
 func TestApmFormat(t *testing.T) {
 	project := t.TempDir()
-	run(t, project, "git", "init", "-q")
-
-	manifest := "name: probe\nversion: 0.1.0\ntargets: [agent-skills, claude]\ndependencies:\n  apm:\n    - " + fixtureRepo + "#" + fixtureV1 + "\n"
-	if err := os.WriteFile(filepath.Join(project, "apm.yml"), []byte(manifest), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	run(t, project, "apm", "install")
+	apmInstall(t, project, fixtureRepo+"#"+fixtureV1, "agent-skills", "claude")
 
 	trackDefaultBranch(t, filepath.Join(project, "apm.lock.yaml"))
 
