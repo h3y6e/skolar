@@ -3,22 +3,20 @@ package cmd
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"text/tabwriter"
 
-	"github.com/h3y6e/skolar/internal/lock"
-	"github.com/h3y6e/skolar/internal/skill"
+	"github.com/h3y6e/skolar/internal/domain"
 	"github.com/spf13/cobra"
 )
 
 type listEntryJSON struct {
-	SkillName            string          `json:"skillName"`
-	Source               string          `json:"source"`
-	Ref                  string          `json:"ref,omitempty"`
-	SourceType           lock.SourceType `json:"sourceType"`
-	ComputedHash         string          `json:"computedHash"`
+	SkillName            string            `json:"skillName"`
+	Source               string            `json:"source"`
+	Ref                  string            `json:"ref,omitempty"`
+	SourceType           domain.SourceType `json:"sourceType"`
+	ComputedHash         string            `json:"computedHash"`
 	addArg, installedRef string
 }
 
@@ -27,7 +25,7 @@ type listOptions struct {
 	json bool
 }
 
-func newListCmd() *cobra.Command {
+func newListCmd(open Opener) *cobra.Command {
 	var opts listOptions
 
 	c := &cobra.Command{
@@ -37,7 +35,7 @@ func newListCmd() *cobra.Command {
 		Short:       "インストール済みのスキルを一覧表示する",
 		Args:        usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runList(cmd, opts)
+			return runList(cmd, open, opts)
 		},
 	}
 
@@ -47,40 +45,35 @@ func newListCmd() *cobra.Command {
 	return c
 }
 
-func runList(cmd *cobra.Command, opts listOptions) (err error) {
+func runList(cmd *cobra.Command, open Opener, opts listOptions) (err error) {
 	payload := []listEntryJSON{}
 
 	if opts.json {
 		defer func() { err = writeRecord(cmd.OutOrStdout(), cmd.Annotations[recordKey], payload, err) }()
 	}
 
-	inv, err := loadInventory(opts.dir)
+	svc, closeFn := open(opts.dir)
+	defer func() { _ = closeFn() }()
+
+	records, err := svc.List(cmd.Context())
 	if err != nil {
 		return err
 	}
 
-	for _, name := range slices.Sorted(maps.Keys(inv.entries)) {
-		entry := inv.entries[name]
-		payload = append(payload, listEntryJSON{
-			SkillName:    name,
-			Source:       entry.Source,
-			Ref:          entry.Ref,
-			SourceType:   entry.SourceType,
-			ComputedHash: entry.ComputedHash,
-			addArg:       skill.SourceInput(entry),
-		})
-	}
+	for _, r := range records {
+		e := listEntryJSON{
+			SkillName:    r.Name,
+			Source:       r.Source.Repo,
+			Ref:          cmp.Or(r.Source.Resolved, r.Source.Ref),
+			SourceType:   r.Source.Type,
+			addArg:       r.Source.Input(),
+			installedRef: shortRef(r.Source.Resolved),
+		}
+		if r.Integrity != nil {
+			e.ComputedHash = r.Integrity.String()
+		}
 
-	for _, s := range inv.foreign {
-		payload = append(payload, listEntryJSON{
-			SkillName:    s.Name,
-			Source:       foreignSource(s.Meta),
-			Ref:          s.Meta.Ref,
-			SourceType:   foreignSourceType(s.Meta),
-			ComputedHash: s.Meta.TreeSHA,
-			addArg:       skill.FormatSourceInput(foreignSource(s.Meta), s.Meta.Pinned),
-			installedRef: shortRef(s.Meta.Ref),
-		})
+		payload = append(payload, e)
 	}
 
 	slices.SortFunc(payload, func(a, b listEntryJSON) int {
@@ -112,24 +105,4 @@ func shortRef(ref string) string {
 	}
 
 	return shortHash(ref)
-}
-
-func foreignSource(meta skill.SourceMetadata) string {
-	if meta.IsGitHub() {
-		if source, err := skill.OwnerRepoFromURL(meta.RepoURL); err == nil {
-			return source
-		}
-
-		return meta.RepoURL
-	}
-
-	return meta.LocalPath
-}
-
-func foreignSourceType(meta skill.SourceMetadata) lock.SourceType {
-	if meta.IsGitHub() {
-		return lock.SourceGitHub
-	}
-
-	return lock.SourceLocal
 }

@@ -2,7 +2,6 @@ package cmd_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,9 +12,9 @@ import (
 	"testing"
 
 	"github.com/h3y6e/skolar/cmd"
+	"github.com/h3y6e/skolar/internal/domain"
 	"github.com/h3y6e/skolar/internal/git"
 	"github.com/h3y6e/skolar/internal/lock"
-	"github.com/h3y6e/skolar/internal/skill"
 	"github.com/h3y6e/skolar/internal/testutil"
 )
 
@@ -53,10 +52,10 @@ func stubGitHubTransport(t *testing.T, canonical, bareURL, release string) {
 
 	t.Setenv("GH_TOKEN", "test")
 
-	orig := skill.GitHubAPIURL
-	skill.GitHubAPIURL = srv.URL
+	orig := git.GitHubAPIURL
+	git.GitHubAPIURL = srv.URL
 
-	t.Cleanup(func() { skill.GitHubAPIURL = orig })
+	t.Cleanup(func() { git.GitHubAPIURL = orig })
 
 	repoURL := "https://github.com/" + canonical
 
@@ -74,7 +73,7 @@ func runSkills(t *testing.T, args ...string) (string, error) {
 
 	var out bytes.Buffer
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetOut(&out)
 	root.SetErr(&out)
 	root.SetArgs(args)
@@ -83,7 +82,7 @@ func runSkills(t *testing.T, args ...string) (string, error) {
 	return out.String(), err
 }
 
-func readMetadata(t *testing.T, skillsDir, name string) skill.SourceMetadata {
+func readMetadata(t *testing.T, skillsDir, name string) domain.SourceMetadata {
 	t.Helper()
 
 	data, err := os.ReadFile(filepath.Join(skillsDir, name, "SKILL.md"))
@@ -91,7 +90,7 @@ func readMetadata(t *testing.T, skillsDir, name string) skill.SourceMetadata {
 		t.Fatalf("expected %s/SKILL.md: %v", name, err)
 	}
 
-	meta, err := skill.ParseSourceMetadata(string(data))
+	meta, err := domain.ParseSourceMetadata(string(data))
 	if err != nil {
 		t.Fatalf("ParseSourceMetadata() error = %v", err)
 	}
@@ -297,7 +296,7 @@ func TestE2ETrackedLifecycle(t *testing.T) {
 	meta.TreeSHA = "stale-tree-sha"
 	data, _ := os.ReadFile(alphaPath)
 
-	tampered, err := skill.InjectSourceMetadata(string(data), meta)
+	tampered, err := domain.InjectSourceMetadata(string(data), meta)
 	if err != nil {
 		t.Fatalf("InjectSourceMetadata() error = %v", err)
 	}
@@ -369,7 +368,7 @@ func TestUpdateKeepsGhMetadata(t *testing.T) {
 		meta.Extra = map[string]any{"github-future": "kept"}
 		data, _ := os.ReadFile(alphaPath)
 
-		outdated, err := skill.InjectSourceMetadata(strings.Replace(string(data), "# Alpha v2", "# Alpha outdated", 1), meta)
+		outdated, err := domain.InjectSourceMetadata(strings.Replace(string(data), "# Alpha v2", "# Alpha outdated", 1), meta)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -445,7 +444,7 @@ func TestListMixedLockfileAndTrackedSkills(t *testing.T) {
 		t.Fatalf("seed lockfile: %v", err)
 	}
 
-	content, err := skill.InjectSourceMetadata("# Alpha\n", skill.SourceMetadata{
+	content, err := domain.InjectSourceMetadata("# Alpha\n", domain.SourceMetadata{
 		RepoURL: "https://github.com/h3y6e/agent-skills",
 		Ref:     "refs/tags/v2026.7.1",
 		TreeSHA: "7a5507a41b20be505102f26e6b75927edd1493fd",
@@ -488,7 +487,7 @@ func TestUpdateRepoID(t *testing.T) {
 		meta := readMetadata(t, skillsDir, "alpha")
 		meta.TreeSHA, meta.RepoID = "stale-tree-sha", recorded
 
-		outdated, err := skill.InjectSourceMetadata("# Alpha outdated\n", meta)
+		outdated, err := domain.InjectSourceMetadata("# Alpha outdated\n", meta)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -497,15 +496,7 @@ func TestUpdateRepoID(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		orig := cmd.NewUpstreamFuncs
-		cmd.NewUpstreamFuncs = func(ctx context.Context, c *git.Cache) skill.UpstreamFuncs {
-			fns := orig(ctx, c)
-			fns.RepoID = func(string) (string, error) { return current, nil }
-
-			return fns
-		}
-
-		t.Cleanup(func() { cmd.NewUpstreamFuncs = orig })
+		stubGHRepoID(t, func() (string, error) { return current, nil })
 
 		return skillsDir, skillMD
 	}

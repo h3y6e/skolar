@@ -2,18 +2,16 @@ package cmd
 
 import (
 	"cmp"
-	"context"
 	"fmt"
 	"io"
 	"maps"
-	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
 
-	"github.com/h3y6e/skolar/internal/git"
-	"github.com/h3y6e/skolar/internal/lock"
-	"github.com/h3y6e/skolar/internal/skill"
+	"github.com/h3y6e/skolar/internal/domain"
+	"github.com/h3y6e/skolar/internal/port"
 	"github.com/spf13/cobra"
 )
 
@@ -25,7 +23,7 @@ type updateOptions struct {
 	json   bool
 }
 
-func newUpdateCmd() *cobra.Command {
+func newUpdateCmd(open Opener) *cobra.Command {
 	var opts updateOptions
 
 	c := &cobra.Command{
@@ -50,7 +48,7 @@ func newUpdateCmd() *cobra.Command {
 				source = args[0]
 			}
 
-			return runUpdate(cmd, source, opts)
+			return runUpdate(cmd, open, source, opts)
 		},
 	}
 
@@ -63,29 +61,41 @@ func newUpdateCmd() *cobra.Command {
 	return c
 }
 
-func runUpdate(cmd *cobra.Command, source string, opts updateOptions) (err error) {
+func runUpdate(cmd *cobra.Command, open Opener, source string, opts updateOptions) (err error) {
 	results := []updateResult{}
 
 	if opts.json {
 		defer func() { err = writeRecord(cmd.OutOrStdout(), cmd.Annotations[recordKey], results, err) }()
 	}
 
-	inv, err := loadInventory(opts.dir)
+	svc, closeFn := open(opts.dir)
+	defer func() { _ = closeFn() }()
+
+	stderr := cmd.ErrOrStderr()
+
+	plan, err := svc.PlanUpdate(cmd.Context(), port.UpdateRequest{Source: source, Skills: opts.skills, Progress: progress(stderr)})
 	if err != nil {
 		return err
 	}
 
-	candidates, cleanup, err := updateCandidates(cmd, inv, source, opts.skills)
-	defer cleanup()
-
-	if err != nil || len(candidates) == 0 {
-		return err
+	if !plan.Installed {
+		fmt.Fprintln(stderr, "更新するインストール済みのスキルがありません")
+		return nil
 	}
 
-	results = planUpdates(inv.layout, candidates)
+	printSkippedEntries(stderr, plan.Skipped)
+
+	candidates := plan.Candidates
+	if len(candidates) == 0 {
+		fmt.Fprintln(stderr, "更新対象に一致するスキルがありません")
+		return nil
+	}
+
+	results = newUpdateResults(plan)
+
 	if !opts.json {
 		renderPlan(cmd.OutOrStdout(), results)
-		printHints(cmd.ErrOrStderr(), results, inv.layout.Dir)
+		printHints(stderr, results, filepath.Clean(opts.dir))
 	}
 
 	apply, failed := partitionPlan(candidates)
@@ -97,7 +107,7 @@ func runUpdate(cmd *cobra.Command, source string, opts updateOptions) (err error
 		return err
 	}
 
-	if err := applyUpdates(inv, candidates, apply, results); err != nil {
+	if err := applyUpdates(cmd, svc, candidates, apply, results); err != nil {
 		return err
 	}
 
@@ -108,59 +118,33 @@ func runUpdate(cmd *cobra.Command, source string, opts updateOptions) (err error
 	return checkFailed(names(candidates, failed))
 }
 
-func occupied(layout lock.Layout, name string) bool {
-	_, err := os.Lstat(layout.SkillDir(name))
+func newUpdateResults(plan port.UpdatePlan) []updateResult {
+	results := make([]updateResult, len(plan.Candidates))
+	for i, c := range plan.Candidates {
+		results[i] = newUpdateResult(c)
+		if d, ok := plan.Diffs[i]; ok {
+			results[i].Diff = &diffStat{d.Added, d.Deleted, d.Files}
+		}
+	}
 
-	return err == nil
+	return results
 }
 
-func updateCandidates(cmd *cobra.Command, inv inventory, source string, skills []string) ([]skill.UpdateCandidate, func(), error) {
-	entries, err := filterEntriesBySource(inv.entries, source)
-	if err != nil {
-		return nil, func() {}, err
+func applyUpdates(cmd *cobra.Command, svc port.SkillService, candidates []domain.UpdateCandidate, apply []int, results []updateResult) error {
+	applied := make([]domain.UpdateCandidate, len(apply))
+	for j, i := range apply {
+		applied[j] = candidates[i]
 	}
 
-	foreign, err := skill.FilterInstalledBySource(inv.foreign, source)
-	if err != nil {
-		return nil, func() {}, err
+	if err := svc.ApplyUpdate(cmd.Context(), applied); err != nil {
+		return err
 	}
 
-	if len(skills) > 0 {
-		entries = maps.Clone(entries)
-		maps.DeleteFunc(entries, func(name string, e lock.Entry) bool {
-			return !skill.Selected(skills, name, e.UpstreamName(name))
-		})
-		foreign = slices.DeleteFunc(slices.Clone(foreign), func(s skill.InstalledSkill) bool {
-			return !skill.Selected(skills, s.Name, s.UpstreamName)
-		})
+	for _, i := range apply {
+		results[i].Applied = true
 	}
 
-	stderr := cmd.ErrOrStderr()
-	if len(entries) == 0 && len(foreign) == 0 {
-		fmt.Fprintln(stderr, "更新するインストール済みのスキルがありません")
-		return nil, func() {}, nil
-	}
-
-	candidates, skipped, cleanup := collectCandidates(cmd.Context(), stderr, entries, foreign)
-	printSkippedEntries(stderr, skipped)
-
-	candidates = slices.DeleteFunc(skill.FilterCandidates(candidates, skills), func(c skill.UpdateCandidate) bool {
-		return c.Status == skill.StatusNew && occupied(inv.layout, c.SkillName)
-	})
-	if len(candidates) == 0 {
-		fmt.Fprintln(stderr, "更新対象に一致するスキルがありません")
-	}
-
-	return candidates, cleanup, nil
-}
-
-func collectCandidates(
-	ctx context.Context, stderr io.Writer, entries map[string]lock.Entry, foreign []skill.InstalledSkill,
-) ([]skill.UpdateCandidate, []skill.SkippedEntry, func()) {
-	cache := git.NewCache()
-	candidates, skipped := skill.CollectUpdateCandidates(entries, foreign, skill.NewCloneFunc(ctx, cache), NewUpstreamFuncs(ctx, cache), progress(stderr))
-
-	return candidates, skipped, func() { _ = cache.Close() }
+	return nil
 }
 
 func progress(w io.Writer) func(n, total int) {
@@ -176,31 +160,10 @@ func progress(w io.Writer) func(n, total int) {
 	}
 }
 
-func planUpdates(layout lock.Layout, candidates []skill.UpdateCandidate) []updateResult {
-	results := make([]updateResult, len(candidates))
-	for i, c := range candidates {
-		var diff *diffStat
-
-		if c.Applicable() {
-			stat, err := skill.DiffStat(c, layout.SkillDir(c.SkillName))
-			if err != nil {
-				candidates[i].Status, candidates[i].Reason = skill.StatusCheckFailed, fmt.Sprintf("変更の集計: %v", err)
-			} else {
-				diff = &diffStat{stat.Added, stat.Deleted, stat.Files}
-			}
-		}
-
-		results[i] = newUpdateResult(candidates[i])
-		results[i].Diff = diff
-	}
-
-	return results
-}
-
-func partitionPlan(candidates []skill.UpdateCandidate) (apply, failed []int) {
+func partitionPlan(candidates []domain.UpdateCandidate) (apply, failed []int) {
 	for i, c := range candidates {
 		switch {
-		case c.Status == skill.StatusCheckFailed:
+		case c.Status == domain.StatusCheckFailed:
 			failed = append(failed, i)
 		case c.Applicable():
 			apply = append(apply, i)
@@ -210,42 +173,7 @@ func partitionPlan(candidates []skill.UpdateCandidate) (apply, failed []int) {
 	return apply, failed
 }
 
-func applyUpdates(inv inventory, candidates []skill.UpdateCandidate, apply []int, results []updateResult) error {
-	var locked []skill.UpdateCandidate
-
-	for _, i := range apply {
-		if !candidates[i].Foreign {
-			locked = append(locked, candidates[i])
-		}
-	}
-
-	if len(locked) > 0 {
-		if err := skill.ApplyCandidateUpdates(locked, inv.layout); err != nil {
-			return err
-		}
-	}
-
-	for _, i := range apply {
-		results[i].Applied = !candidates[i].Foreign
-	}
-
-	for _, i := range apply {
-		c := candidates[i]
-		if !c.Foreign {
-			continue
-		}
-
-		if err := skill.ReplaceSkill(c.SkillName, c.Upstream, inv.layout); err != nil {
-			return fmt.Errorf("%s の更新: %w", c.SkillName, err)
-		}
-
-		results[i].Applied = true
-	}
-
-	return nil
-}
-
-func names(candidates []skill.UpdateCandidate, indexes []int) []string {
+func names(candidates []domain.UpdateCandidate, indexes []int) []string {
 	out := make([]string, len(indexes))
 	for j, i := range indexes {
 		out[j] = candidates[i].SkillName
@@ -254,20 +182,20 @@ func names(candidates []skill.UpdateCandidate, indexes []int) []string {
 	return out
 }
 
-var statusMarks = map[skill.Status]string{
-	skill.StatusUpdateAvailable: "M",
-	skill.StatusMoved:           "R",
-	skill.StatusRemoved:         "D",
-	skill.StatusCheckFailed:     "!",
+var statusMarks = map[domain.Status]string{
+	domain.StatusUpdateAvailable: "M",
+	domain.StatusMoved:           "R",
+	domain.StatusRemoved:         "D",
+	domain.StatusCheckFailed:     "!",
 }
 
 func renderPlan(w io.Writer, results []updateResult) {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	bySource := map[string][]updateResult{}
-	counts := map[skill.Status]int{}
+	counts := map[domain.Status]int{}
 
 	for _, r := range results {
-		if _, ok := statusMarks[r.Status]; ok || r.Status == skill.StatusNew {
+		if _, ok := statusMarks[r.Status]; ok || r.Status == domain.StatusNew {
 			bySource[r.Source] = append(bySource[r.Source], r)
 		} else {
 			counts[r.Status]++
@@ -280,7 +208,7 @@ func renderPlan(w io.Writer, results []updateResult) {
 		news := 0
 
 		for _, r := range bySource[source] {
-			if r.Status == skill.StatusNew {
+			if r.Status == domain.StatusNew {
 				news++
 				continue
 			}
@@ -298,9 +226,9 @@ func renderPlan(w io.Writer, results []updateResult) {
 	var tally []string
 
 	for _, s := range []struct {
-		status skill.Status
+		status domain.Status
 		label  string
-	}{{skill.StatusUpToDate, "最新"}, {skill.StatusPinned, "固定"}, {skill.StatusLocal, "ローカル"}} {
+	}{{domain.StatusUpToDate, "最新"}, {domain.StatusPinned, "固定"}, {domain.StatusLocal, "ローカル"}} {
 		if n := counts[s.status]; n > 0 {
 			tally = append(tally, fmt.Sprintf("%s %d 件", s.label, n))
 		}
@@ -313,20 +241,20 @@ func renderPlan(w io.Writer, results []updateResult) {
 
 func describe(r updateResult) string {
 	switch r.Status {
-	case skill.StatusMoved:
+	case domain.StatusMoved:
 		moved := r.PreviousPath + " -> " + r.Path
 		if r.Diff != nil && r.Diff.Files > 0 {
 			moved += "  " + r.Diff.String()
 		}
 
 		return moved
-	case skill.StatusRemoved:
+	case domain.StatusRemoved:
 		return "上流で削除"
-	case skill.StatusCheckFailed:
+	case domain.StatusCheckFailed:
 		return strings.Join(strings.Fields(r.Reason), " ")
-	case skill.StatusUpdateAvailable:
+	case domain.StatusUpdateAvailable:
 		return r.Diff.String()
-	case skill.StatusUpToDate, skill.StatusNew, skill.StatusPinned, skill.StatusLocal:
+	case domain.StatusUpToDate, domain.StatusNew, domain.StatusPinned, domain.StatusLocal:
 	}
 
 	return ""
@@ -338,11 +266,11 @@ func printHints(w io.Writer, results []updateResult, dir string) {
 	reinstall := ""
 
 	for _, r := range results {
-		if r.Status == skill.StatusRemoved {
+		if r.Status == domain.StatusRemoved {
 			removed = append(removed, r.SkillName)
 		}
 
-		if r.Status == skill.StatusNew {
+		if r.Status == domain.StatusNew {
 			reinstall = cmp.Or(reinstall, r.reinstall)
 		}
 	}
@@ -357,7 +285,7 @@ func printHints(w io.Writer, results []updateResult, dir string) {
 }
 
 func appliedSummary(results []updateResult) string {
-	counts := map[skill.Status]int{}
+	counts := map[domain.Status]int{}
 
 	for _, r := range results {
 		if r.Applied {
@@ -366,40 +294,13 @@ func appliedSummary(results []updateResult) string {
 	}
 
 	var parts []string
-	if n := counts[skill.StatusUpdateAvailable]; n > 0 {
+	if n := counts[domain.StatusUpdateAvailable]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d 件を更新", n))
 	}
 
-	if n := counts[skill.StatusMoved]; n > 0 {
+	if n := counts[domain.StatusMoved]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d 件を移動", n))
 	}
 
 	return strings.Join(parts, ", ")
-}
-
-func filterEntriesBySource(entries map[string]lock.Entry, source string) (map[string]lock.Entry, error) {
-	if source == "" {
-		return entries, nil
-	}
-
-	ref, err := skill.ParseSource(source)
-	if err != nil {
-		return nil, err
-	}
-
-	filtered := make(map[string]lock.Entry)
-
-	for name, entry := range entries {
-		if entry.Source != ref.CanonicalSource {
-			continue
-		}
-
-		if ref.Ref != "" && entry.Ref != ref.Ref {
-			continue
-		}
-
-		filtered[name] = entry
-	}
-
-	return filtered, nil
 }

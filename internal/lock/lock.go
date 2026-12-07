@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/h3y6e/skolar/internal/domain"
 )
 
 // FileName は標準のロックファイル名である (vercel-labs/skills と互換)
@@ -31,20 +33,15 @@ type File struct {
 }
 
 // SourceType はスキルのインストール元リポジトリの種類である
-type SourceType string
+type SourceType = domain.SourceType
 
 // vercel-labs/skills が記録するソースの種類
 const (
-	SourceGitHub SourceType = "github"
-	SourceGitLab SourceType = "gitlab"
-	SourceGit    SourceType = "git"
-	SourceLocal  SourceType = "local"
+	SourceGitHub = domain.SourceGitHub
+	SourceGitLab = domain.SourceGitLab
+	SourceGit    = domain.SourceGit
+	SourceLocal  = domain.SourceLocal
 )
-
-// Supported はこのソースの種類のスキルを clone して更新できるかを返す
-func (t SourceType) Supported() bool {
-	return t == SourceGitHub || t == SourceGitLab || t == SourceGit || t == SourceLocal
-}
 
 // Entry はロックファイル内の単一のスキルを表す
 type Entry struct {

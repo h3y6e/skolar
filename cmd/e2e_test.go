@@ -28,7 +28,7 @@ func TestE2ELifecycle(t *testing.T) {
 
 	var listOut bytes.Buffer
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetOut(&listOut)
 	root.SetArgs([]string{"add", "--dry-run", bareURL})
 
@@ -45,7 +45,7 @@ func TestE2ELifecycle(t *testing.T) {
 		t.Fatal("add --dry-run should not create lockfile")
 	}
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 	if err := root.Execute(); err != nil {
@@ -69,7 +69,7 @@ func TestE2ELifecycle(t *testing.T) {
 
 	var humanOut bytes.Buffer
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetOut(&humanOut)
 	root.SetArgs([]string{"list", "-d", skillsDir})
 
@@ -84,7 +84,7 @@ func TestE2ELifecycle(t *testing.T) {
 
 	var jsonOut bytes.Buffer
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetOut(&jsonOut)
 	root.SetArgs([]string{"list", "--json", "-d", skillsDir})
 
@@ -99,7 +99,7 @@ func TestE2ELifecycle(t *testing.T) {
 
 	var checkOut bytes.Buffer
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetOut(&checkOut)
 	root.SetArgs([]string{"update", "--dry-run", "-d", skillsDir})
 
@@ -113,7 +113,7 @@ func TestE2ELifecycle(t *testing.T) {
 
 	var checkJSON bytes.Buffer
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetOut(&checkJSON)
 	root.SetArgs([]string{"update", "--dry-run", "--json", "-d", skillsDir})
 
@@ -128,14 +128,14 @@ func TestE2ELifecycle(t *testing.T) {
 		}
 	}
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetArgs([]string{"update", "-y", "-d", skillsDir})
 
 	if err := root.Execute(); err != nil {
 		t.Fatalf("update -y (no changes): %v", err)
 	}
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetArgs([]string{"remove", "-y", "-d", skillsDir, "alpha"})
 
 	if err := root.Execute(); err != nil {
@@ -163,7 +163,7 @@ func TestE2ELifecycle(t *testing.T) {
 		t.Error("beta should still be in lockfile after removing alpha")
 	}
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetArgs([]string{"rm", "-y", "-d", skillsDir, "beta"})
 
 	if err := root.Execute(); err != nil {
@@ -193,7 +193,7 @@ func TestE2EUpdateWithChanges(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 	if err := root.Execute(); err != nil {
@@ -219,7 +219,7 @@ func TestE2EUpdateWithChanges(t *testing.T) {
 
 	var checkOut bytes.Buffer
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetOut(&checkOut)
 	root.SetArgs([]string{"update", "--dry-run", "-d", skillsDir})
 
@@ -231,7 +231,7 @@ func TestE2EUpdateWithChanges(t *testing.T) {
 		t.Fatalf("update --dry-run = %q, want %q", checkOut.String(), want)
 	}
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetArgs([]string{"update", "-y", "-d", skillsDir})
 
 	if err := root.Execute(); err != nil {
@@ -254,7 +254,7 @@ func TestE2EUpdateWithChanges(t *testing.T) {
 
 	var checkOut2 bytes.Buffer
 
-	root = cmd.NewRootCmd("test")
+	root = newRootCmd()
 	root.SetOut(&checkOut2)
 	root.SetArgs([]string{"update", "--dry-run", "-d", skillsDir})
 

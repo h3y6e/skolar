@@ -1,16 +1,13 @@
 package cmd
 
 import (
-	"cmp"
 	"fmt"
 	"io"
-	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 
-	"github.com/h3y6e/skolar/internal/git"
-	"github.com/h3y6e/skolar/internal/lock"
-	"github.com/h3y6e/skolar/internal/skill"
+	"github.com/h3y6e/skolar/internal/domain"
 	"github.com/spf13/cobra"
 )
 
@@ -20,7 +17,7 @@ type verifyOptions struct {
 	json   bool
 }
 
-func newVerifyCmd() *cobra.Command {
+func newVerifyCmd(open Opener) *cobra.Command {
 	var opts verifyOptions
 
 	c := &cobra.Command{
@@ -34,7 +31,7 @@ func newVerifyCmd() *cobra.Command {
 		Annotations: map[string]string{recordKey: "results"},
 		Args:        usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runVerify(cmd, opts)
+			return runVerify(cmd, open, opts)
 		},
 	}
 
@@ -45,40 +42,22 @@ func newVerifyCmd() *cobra.Command {
 	return c
 }
 
-func runVerify(cmd *cobra.Command, opts verifyOptions) (err error) {
-	results := []skill.VerifyResult{}
+func runVerify(cmd *cobra.Command, open Opener, opts verifyOptions) (err error) {
+	results := []domain.VerifyResult{}
 
 	if opts.json {
 		defer func() { err = writeRecord(cmd.OutOrStdout(), cmd.Annotations[recordKey], results, err) }()
 	}
 
-	inv, err := loadInventory(opts.dir)
+	svc, closeFn := open(opts.dir)
+	defer func() { _ = closeFn() }()
+
+	all, err := svc.Verify(cmd.Context(), opts.skills)
 	if err != nil {
 		return err
 	}
 
-	layout, entries, foreign := inv.layout, maps.Clone(inv.entries), inv.foreign
-
-	unrecorded, err := skill.VerifyUnrecorded(layout.Dir, inv.recorded)
-	if err != nil {
-		return err
-	}
-
-	if skillFilter := opts.skills; len(skillFilter) > 0 {
-		maps.DeleteFunc(entries, func(name string, e lock.Entry) bool { return !skill.Selected(skillFilter, name, e.UpstreamName(name)) })
-		foreign = slices.DeleteFunc(foreign, func(s skill.InstalledSkill) bool { return !skill.Selected(skillFilter, s.Name, s.UpstreamName) })
-		unrecorded = slices.DeleteFunc(unrecorded, func(r skill.VerifyResult) bool { return !skill.Selected(skillFilter, r.SkillName) })
-	}
-
-	cache := git.NewCache()
-	defer func() { _ = cache.Close() }()
-
-	fns, cloneFn := NewUpstreamFuncs(cmd.Context(), cache), skill.NewCloneFunc(cmd.Context(), cache)
-
-	all := slices.Concat(skill.VerifyLocked(layout, entries, cloneFn), skill.VerifyTracked(foreign, fns), unrecorded)
-	slices.SortFunc(all, func(a, b skill.VerifyResult) int { return cmp.Compare(a.SkillName, b.SkillName) })
-
-	var failed []skill.VerifyResult
+	var failed []domain.VerifyResult
 
 	for _, r := range all {
 		results = append(results, r)
@@ -86,7 +65,7 @@ func runVerify(cmd *cobra.Command, opts verifyOptions) (err error) {
 			renderVerifyResult(cmd.OutOrStdout(), r)
 		}
 
-		if r.Status == skill.VerifyModified || r.Status == skill.VerifyUnverifiable {
+		if r.Status == domain.VerifyModified || r.Status == domain.VerifyUnverifiable {
 			failed = append(failed, r)
 		}
 	}
@@ -95,17 +74,17 @@ func runVerify(cmd *cobra.Command, opts verifyOptions) (err error) {
 		fmt.Fprintln(cmd.ErrOrStderr(), "検証するインストール済みのスキルがありません")
 	}
 
-	return verifyFailed(failed, layout.Dir)
+	return verifyFailed(failed, filepath.Clean(opts.dir))
 }
 
-var verifyLabels = map[skill.VerifyStatus]string{
-	skill.VerifyVerified:     "検証済み",
-	skill.VerifyModified:     "変更あり",
-	skill.VerifyUnverifiable: "検証不能",
-	skill.VerifyLocal:        "ローカル",
+var verifyLabels = map[domain.VerifyStatus]string{
+	domain.VerifyVerified:     "検証済み",
+	domain.VerifyModified:     "変更あり",
+	domain.VerifyUnverifiable: "検証不能",
+	domain.VerifyLocal:        "ローカル",
 }
 
-func renderVerifyResult(w io.Writer, r skill.VerifyResult) {
+func renderVerifyResult(w io.Writer, r domain.VerifyResult) {
 	label := verifyLabels[r.Status]
 
 	switch {
@@ -118,7 +97,7 @@ func renderVerifyResult(w io.Writer, r skill.VerifyResult) {
 	}
 }
 
-func verifyFailed(failed []skill.VerifyResult, dir string) error {
+func verifyFailed(failed []domain.VerifyResult, dir string) error {
 	if len(failed) == 0 {
 		return nil
 	}
@@ -129,7 +108,7 @@ func verifyFailed(failed []skill.VerifyResult, dir string) error {
 	}
 
 	var fix string
-	if i := slices.IndexFunc(failed, func(r skill.VerifyResult) bool { return r.Reinstall != "" }); i >= 0 {
+	if i := slices.IndexFunc(failed, func(r domain.VerifyResult) bool { return r.Reinstall != "" }); i >= 0 {
 		fix = fmt.Sprintf("skolar add %s -s %s --dir %s -y", failed[i].Reinstall, failed[i].SkillName, dir)
 	}
 

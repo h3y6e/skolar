@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h3y6e/skolar/cmd"
 	"github.com/h3y6e/skolar/internal/lock"
 	"github.com/h3y6e/skolar/internal/testutil"
 )
@@ -15,7 +14,7 @@ import (
 func TestListFlags(t *testing.T) {
 	t.Parallel()
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	listCmd, _, _ := root.Find([]string{"list"})
 
 	t.Run("--json フラグが登録されている", func(t *testing.T) {
@@ -59,7 +58,7 @@ func TestListFlags(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"list", "-d", filepath.Join(rootDir, "custom", "skills")})
 
@@ -84,7 +83,7 @@ func TestListIgnoresUnrelatedLockfile(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&bytes.Buffer{})
 		root.SetArgs([]string{"list", "-d", filepath.Join(base, "custom", "skills")})
 
@@ -106,7 +105,7 @@ func TestListAlias(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-	root1 := cmd.NewRootCmd("test")
+	root1 := newRootCmd()
 	root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 	if err := root1.Execute(); err != nil {
@@ -115,7 +114,7 @@ func TestListAlias(t *testing.T) {
 
 	var out bytes.Buffer
 
-	root2 := cmd.NewRootCmd("test")
+	root2 := newRootCmd()
 	root2.SetOut(&out)
 	root2.SetArgs([]string{"ls", "-d", skillsDir})
 
@@ -142,7 +141,7 @@ func TestListHuman(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root1 := cmd.NewRootCmd("test")
+		root1 := newRootCmd()
 		root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 		if err := root1.Execute(); err != nil {
@@ -151,7 +150,7 @@ func TestListHuman(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root2 := cmd.NewRootCmd("test")
+		root2 := newRootCmd()
 		root2.SetOut(&out)
 		root2.SetArgs([]string{"list", "-d", skillsDir})
 
@@ -181,7 +180,7 @@ func TestListHuman(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetErr(&out)
 		root.SetArgs([]string{"list", "-d", skillsDir})
 
@@ -204,7 +203,7 @@ func TestListHuman(t *testing.T) {
 		// Act
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetErr(&out)
 		root.SetArgs([]string{"list", "-d", skillsDir})
 		err := root.Execute()
@@ -228,7 +227,7 @@ func TestListJSON(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-	root1 := cmd.NewRootCmd("test")
+	root1 := newRootCmd()
 	root1.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 	if err := root1.Execute(); err != nil {
@@ -237,7 +236,7 @@ func TestListJSON(t *testing.T) {
 
 	var out bytes.Buffer
 
-	root2 := cmd.NewRootCmd("test")
+	root2 := newRootCmd()
 	root2.SetOut(&out)
 	root2.SetArgs([]string{"list", "--json", "-d", skillsDir})
 
@@ -275,7 +274,7 @@ func TestListJSONEmpty(t *testing.T) {
 
 	var out bytes.Buffer
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetOut(&out)
 	root.SetArgs([]string{"list", "--json", "-d", skillsDir})
 
@@ -312,7 +311,7 @@ func TestListJSONIncludesRef(t *testing.T) {
 
 	var out bytes.Buffer
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetOut(&out)
 	root.SetArgs([]string{"list", "--json", "-d", skillsDir})
 

@@ -15,7 +15,7 @@ import (
 
 func TestMain(m *testing.M) {
 	if os.Getenv("RUN_SKOLAR_MAIN") == "1" {
-		os.Exit(cmd.Execute("test"))
+		os.Exit(cmd.Execute("test", open))
 	}
 
 	testutil.Main(m)
@@ -62,7 +62,7 @@ func TestAddDryRun(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"add", "--dry-run", bareURL})
 
@@ -83,7 +83,7 @@ func TestAddDryRun(t *testing.T) {
 	t.Run("ソース引数がないとき、エラーになる", func(t *testing.T) {
 		t.Parallel()
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"add", "--dry-run"})
 
 		err := root.Execute()
@@ -99,7 +99,7 @@ func TestAddSkillFlag(t *testing.T) {
 	t.Run("--skill フラグが登録されている", func(t *testing.T) {
 		t.Parallel()
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		addCmd, _, _ := root.Find([]string{"add"})
 
 		flag := addCmd.Flags().Lookup("skill")
@@ -111,7 +111,7 @@ func TestAddSkillFlag(t *testing.T) {
 	t.Run("-s の短縮形が使える", func(t *testing.T) {
 		t.Parallel()
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		addCmd, _, _ := root.Find([]string{"add"})
 
 		flag := addCmd.Flags().ShorthandLookup("s")
@@ -134,7 +134,7 @@ func TestAddInstall(t *testing.T) {
 		t.Parallel()
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"add", "-s", "alpha", "-d", skillsDir, bareURL})
 
 		if err := root.Execute(); err != nil {
@@ -182,7 +182,7 @@ func TestAddInstall(t *testing.T) {
 		t.Parallel()
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
 		if err := root.Execute(); err != nil {
@@ -218,7 +218,7 @@ func TestAddInstall(t *testing.T) {
 		bareURLWithRefs := initBareRepoWithRefs(t)
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"add", "-d", skillsDir, bareURLWithRefs + "#feature/install"})
 
 		if err := root.Execute(); err != nil {
@@ -253,14 +253,14 @@ func TestAddInstall(t *testing.T) {
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
 
-		root1 := cmd.NewRootCmd("test")
+		root1 := newRootCmd()
 		root1.SetArgs([]string{"add", "-s", "alpha", "-d", skillsDir, bareURL})
 
 		if err := root1.Execute(); err != nil {
 			t.Fatalf("first add error: %v", err)
 		}
 
-		root2 := cmd.NewRootCmd("test")
+		root2 := newRootCmd()
 		root2.SetArgs([]string{"add", "-d", skillsDir, bareURL2})
 
 		if err := root2.Execute(); err != nil {
@@ -294,7 +294,7 @@ func TestAddInstall(t *testing.T) {
 		t.Parallel()
 
 		skillsDir := filepath.Join(t.TempDir(), ".agents", "skills")
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetArgs([]string{"add", "-s", "nonexistent", "-d", skillsDir, bareURL})
 
 		err := root.Execute()
@@ -312,7 +312,7 @@ func TestAddInstall(t *testing.T) {
 		// Arrange
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"add", "--dry-run", "-d", filepath.Join(t.TempDir(), "custom", "skills"), bareURL})
 
@@ -360,7 +360,7 @@ func TestAddOverwrite(t *testing.T) {
 
 		var out bytes.Buffer
 
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&out)
 		root.SetArgs([]string{"add", "--dry-run", "-d", skillsDir, bareURL})
 
@@ -383,7 +383,7 @@ func TestAddOverwrite(t *testing.T) {
 	t.Run("TTY も --yes もなく既存のスキルを上書きしようとしたとき、追加は失敗してスキルを残す", func(t *testing.T) {
 		// Arrange
 		skillsDir := setup(t)
-		root := cmd.NewRootCmd("test")
+		root := newRootCmd()
 		root.SetOut(&bytes.Buffer{})
 		root.SetArgs([]string{"add", "-d", skillsDir, bareURL})
 
@@ -444,7 +444,7 @@ func TestAddSelection(t *testing.T) {
 func addSkillsTo(t *testing.T, args ...string) {
 	t.Helper()
 
-	root := cmd.NewRootCmd("test")
+	root := newRootCmd()
 	root.SetArgs(append([]string{"add", "-y"}, args...))
 
 	if err := root.Execute(); err != nil {
