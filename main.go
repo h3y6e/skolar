@@ -4,26 +4,27 @@ package main
 import (
 	"os"
 
-	"github.com/h3y6e/skolar/cmd"
-	"github.com/h3y6e/skolar/internal/git"
-	"github.com/h3y6e/skolar/internal/lock"
+	skillfs "github.com/h3y6e/skolar/internal/adapter/driven/fs"
+	"github.com/h3y6e/skolar/internal/adapter/driven/ghskill"
+	"github.com/h3y6e/skolar/internal/adapter/driven/git"
+	skillslock "github.com/h3y6e/skolar/internal/adapter/driven/skillslock"
+	"github.com/h3y6e/skolar/internal/adapter/driver/cli"
 	"github.com/h3y6e/skolar/internal/port"
 	"github.com/h3y6e/skolar/internal/service"
-	"github.com/h3y6e/skolar/internal/skill"
 )
 
 var version = "dev"
 
 func main() {
-	os.Exit(cmd.Execute(version, open))
+	os.Exit(cli.Execute(version, open))
 }
 
 // open はスキルディレクトリ dir のスキルを skills-lock.json と gh skill のメタデータの順に記録から探す
 func open(dir string) (port.SkillService, func() error) {
 	cache := git.NewCache()
-	svc := service.New(skill.NewWorkspace(dir),
-		service.Store{Records: lock.NewStore(dir), Upstream: git.NewUpstream(cache, git.Vercel)},
-		service.Store{Records: skill.NewGHStore(dir), Upstream: git.NewUpstream(cache, git.GH)},
+	svc := service.New(skillfs.NewWorkspace(dir),
+		service.Store{Records: skillslock.NewStore(dir), Upstream: git.NewUpstream(cache, git.Vercel)},
+		service.Store{Records: ghskill.NewStore(dir), Upstream: git.NewUpstream(cache, git.GH)},
 	)
 
 	return svc, cache.Close

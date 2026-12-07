@@ -6,8 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/h3y6e/skolar/internal/adapter/driven/git"
 	"github.com/h3y6e/skolar/internal/domain"
-	"github.com/h3y6e/skolar/internal/git"
 	"github.com/h3y6e/skolar/internal/port"
 	"github.com/h3y6e/skolar/internal/service"
 	"github.com/h3y6e/skolar/internal/testutil"

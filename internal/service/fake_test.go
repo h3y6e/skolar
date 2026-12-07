@@ -10,10 +10,11 @@ import (
 	"testing"
 	"testing/fstest"
 
+	skillfs "github.com/h3y6e/skolar/internal/adapter/driven/fs"
+	"github.com/h3y6e/skolar/internal/adapter/driven/ghskill"
 	"github.com/h3y6e/skolar/internal/domain"
 	"github.com/h3y6e/skolar/internal/port"
 	"github.com/h3y6e/skolar/internal/service"
-	"github.com/h3y6e/skolar/internal/skill"
 	"github.com/h3y6e/skolar/internal/testutil"
 )
 
@@ -150,7 +151,7 @@ func lockStore(rs records, u port.Upstream) service.Store {
 
 // ghStore はスキルディレクトリ dir の gh skill のメタデータを u から更新する形式である
 func ghStore(dir string, u port.Upstream) service.Store {
-	return service.Store{Records: skill.NewGHStore(dir), Upstream: u}
+	return service.Store{Records: ghskill.NewStore(dir), Upstream: u}
 }
 
 // installedDirs は dir に names のスキルのインストール済みのディレクトリを作る
@@ -212,10 +213,10 @@ func lockRecord(name, repo, hash string) domain.Record {
 	}
 }
 
-func newWorkspace(t *testing.T) (string, *skill.Workspace) {
+func newWorkspace(t *testing.T) (string, *skillfs.Workspace) {
 	t.Helper()
 
 	dir := filepath.Join(t.TempDir(), "skills")
 
-	return dir, skill.NewWorkspace(dir)
+	return dir, skillfs.NewWorkspace(dir)
 }
