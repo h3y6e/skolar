@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"testing"
 
+	"github.com/h3y6e/skolar/internal/adapter/driven/apm"
 	skillfs "github.com/h3y6e/skolar/internal/adapter/driven/fs"
 	"github.com/h3y6e/skolar/internal/adapter/driven/ghskill"
 	"github.com/h3y6e/skolar/internal/adapter/driven/git"
@@ -45,8 +46,9 @@ func (u ghUpstream) Tree(ctx context.Context, repo string, revs ...string) (map[
 func open(dir string) (port.SkillService, func() error) {
 	cache := git.NewCache()
 	svc := service.New(skillfs.NewWorkspace(dir),
-		service.Store{Records: skillslock.NewStore(dir), Upstream: git.NewUpstream(cache, git.Vercel)},
-		service.Store{Records: ghskill.NewStore(dir), Upstream: ghUpstream{git.NewUpstream(cache, git.GH)}},
+		service.Managed(apm.NewReader(dir), git.NewUpstream(cache, git.Vercel)),
+		service.Writable(skillslock.NewStore(dir), git.NewUpstream(cache, git.Vercel)),
+		service.Writable(ghskill.NewStore(dir), ghUpstream{git.NewUpstream(cache, git.GH)}),
 	)
 
 	return svc, cache.Close

@@ -14,11 +14,39 @@ import (
 	"github.com/h3y6e/skolar/internal/port"
 )
 
-// Store はスキルディレクトリの記録の 1 つの形式である
+// Store はスキルディレクトリの記録の 1 つの形式と、その形式が記録するスキルのソースを読む Upstream である。
+// skolar が書き込む形式か、ほかのツールが管理する形式のどちらかで、Writable か Managed で作る
 type Store struct {
-	Records port.RecordReader
-	// Upstream はこの形式が記録するスキルのソースを読む
-	Upstream port.Upstream
+	writer   port.RecordWriter
+	managed  port.ManagedReader
+	upstream port.Upstream
+}
+
+// Writable は skolar が記録を書き込む形式を返す
+func Writable(w port.RecordWriter, up port.Upstream) Store {
+	return Store{writer: w, upstream: up}
+}
+
+// Managed はほかのツールが管理し、skolar は読むだけの形式を返す
+func Managed(r port.ManagedReader, up port.Upstream) Store {
+	return Store{managed: r, upstream: up}
+}
+
+func (st Store) records() port.RecordReader {
+	if st.writer != nil {
+		return st.writer
+	}
+
+	return st.managed
+}
+
+// manager は記録を管理するツールの名前で、skolar が書き込む形式なら空である
+func (st Store) manager() string {
+	if st.writer != nil {
+		return ""
+	}
+
+	return st.managed.ManagedBy()
 }
 
 // Service は 1 つのスキルディレクトリのスキルを管理する
@@ -46,7 +74,7 @@ func (s *Service) load(ctx context.Context) ([]owned, error) {
 	seen := map[string]bool{}
 
 	for i, st := range s.stores {
-		rs, err := st.Records.Load(ctx)
+		rs, err := st.records().Load(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -94,9 +122,9 @@ func (s *Service) install(ctx context.Context, srcs map[string]fs.FS, byStore ma
 	}
 
 	for _, i := range slices.Sorted(maps.Keys(byStore)) {
-		w, ok := s.stores[i].Records.(port.RecordWriter)
-		if !ok {
-			return errors.Join(errors.New("読み取り専用の記録は書き換えられません"), rollback())
+		w := s.stores[i].writer
+		if w == nil {
+			return errors.Join(fmt.Errorf("%s が管理する記録は書き換えられません", s.stores[i].manager()), rollback())
 		}
 
 		if err := w.Put(ctx, byStore[i]); err != nil {
@@ -111,8 +139,8 @@ func (s *Service) writer(src domain.Source) (int, port.RecordWriter, error) {
 	var first error
 
 	for i, st := range s.stores {
-		w, ok := st.Records.(port.RecordWriter)
-		if !ok {
+		w := st.writer
+		if w == nil {
 			continue
 		}
 
@@ -129,4 +157,17 @@ func (s *Service) writer(src domain.Source) (int, port.RecordWriter, error) {
 	}
 
 	return 0, nil, first
+}
+
+// managed は names のうち書き換えられない記録のスキルがあれば、それを管理するツールを示すエラーを返す
+func (s *Service) managed(all []owned, names []string) error {
+	var errs []error
+
+	for _, r := range all {
+		if m := s.stores[r.store].manager(); m != "" && slices.Contains(names, r.Name) {
+			errs = append(errs, fmt.Errorf("%s は %s が管理しています。%s で変更してください", r.Name, m, m))
+		}
+	}
+
+	return errors.Join(errs...)
 }

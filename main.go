@@ -4,6 +4,7 @@ package main
 import (
 	"os"
 
+	"github.com/h3y6e/skolar/internal/adapter/driven/apm"
 	skillfs "github.com/h3y6e/skolar/internal/adapter/driven/fs"
 	"github.com/h3y6e/skolar/internal/adapter/driven/ghskill"
 	"github.com/h3y6e/skolar/internal/adapter/driven/git"
@@ -19,12 +20,13 @@ func main() {
 	os.Exit(cli.Execute(version, open))
 }
 
-// open はスキルディレクトリ dir のスキルを skills-lock.json と gh skill のメタデータの順に記録から探す
+// open はスキルディレクトリ dir のスキルを apm.lock.yaml、skills-lock.json、gh skill のメタデータの順に記録から探す
 func open(dir string) (port.SkillService, func() error) {
 	cache := git.NewCache()
 	svc := service.New(skillfs.NewWorkspace(dir),
-		service.Store{Records: skillslock.NewStore(dir), Upstream: git.NewUpstream(cache, git.Vercel)},
-		service.Store{Records: ghskill.NewStore(dir), Upstream: git.NewUpstream(cache, git.GH)},
+		service.Managed(apm.NewReader(dir), git.NewUpstream(cache, git.Vercel)),
+		service.Writable(skillslock.NewStore(dir), git.NewUpstream(cache, git.Vercel)),
+		service.Writable(ghskill.NewStore(dir), git.NewUpstream(cache, git.GH)),
 	)
 
 	return svc, cache.Close

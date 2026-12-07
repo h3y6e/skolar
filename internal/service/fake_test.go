@@ -20,10 +20,20 @@ import (
 
 func TestMain(m *testing.M) { testutil.Main(m) }
 
-// records は固定の記録を返す RecordReader である
+// records は固定の記録を返し、書き込みを受け付けない RecordWriter である
 type records []domain.Record
 
 func (r records) Load(context.Context) ([]domain.Record, error) { return r, nil }
+
+var errNotRecorded = errors.New("固定の記録には書き込まない")
+
+func (records) Accepts(domain.Source) error { return errNotRecorded }
+
+func (records) Sum(domain.Snapshot, string) (domain.Integrity, error) { return nil, errNotRecorded }
+
+func (records) Put(context.Context, []domain.Record) error { return errNotRecorded }
+
+func (records) Delete(context.Context, []string) error { return errNotRecorded }
 
 // upstream は latest でスナップショットを返す Upstream である
 type upstream func(repo string) (domain.Snapshot, error)
@@ -146,12 +156,12 @@ func ghFiles(src fs.FS) ([]domain.File, error) {
 
 // lockStore は vercel-labs/skills のロックファイルの記録 rs を u から更新する形式である
 func lockStore(rs records, u port.Upstream) service.Store {
-	return service.Store{Records: rs, Upstream: u}
+	return service.Writable(rs, u)
 }
 
 // ghStore はスキルディレクトリ dir の gh skill のメタデータを u から更新する形式である
 func ghStore(dir string, u port.Upstream) service.Store {
-	return service.Store{Records: ghskill.NewStore(dir), Upstream: u}
+	return service.Writable(ghskill.NewStore(dir), u)
 }
 
 // installedDirs は dir に names のスキルのインストール済みのディレクトリを作る

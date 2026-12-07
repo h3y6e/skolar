@@ -110,6 +110,8 @@ func verifyFailed(failed []domain.VerifyResult, dir string) error {
 	var fix string
 	if i := slices.IndexFunc(failed, func(r domain.VerifyResult) bool { return r.Reinstall != "" }); i >= 0 {
 		fix = fmt.Sprintf("skolar add %s -s %s --dir %s -y", failed[i].Reinstall, failed[i].SkillName, dir)
+	} else if i := slices.IndexFunc(failed, func(r domain.VerifyResult) bool { return r.ManagedBy != "" }); i >= 0 {
+		fix = fmt.Sprintf("%s の変更したファイルを退避してから %s install で復元してください", failed[i].SkillName, failed[i].ManagedBy)
 	}
 
 	return &cliError{

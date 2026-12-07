@@ -243,6 +243,10 @@ func describe(r updateResult) string {
 	switch r.Status {
 	case domain.StatusMoved:
 		moved := r.PreviousPath + " -> " + r.Path
+		if r.ManagedBy != "" {
+			return moved + "  " + r.ManagedBy + " が管理"
+		}
+
 		if r.Diff != nil && r.Diff.Files > 0 {
 			moved += "  " + r.Diff.String()
 		}
@@ -253,6 +257,10 @@ func describe(r updateResult) string {
 	case domain.StatusCheckFailed:
 		return strings.Join(strings.Fields(r.Reason), " ")
 	case domain.StatusUpdateAvailable:
+		if r.ManagedBy != "" {
+			return shortHash(r.Commit) + " -> " + shortHash(r.LatestCommit) + "  " + r.ManagedBy + " が管理"
+		}
+
 		return r.Diff.String()
 	case domain.StatusUpToDate, domain.StatusNew, domain.StatusPinned, domain.StatusLocal:
 	}
@@ -264,9 +272,14 @@ func printHints(w io.Writer, results []updateResult, dir string) {
 	var removed []string
 
 	reinstall := ""
+	managed := map[string][]string{}
 
 	for _, r := range results {
-		if r.Status == domain.StatusRemoved {
+		if r.ManagedBy != "" && (r.Status == domain.StatusUpdateAvailable || r.Status == domain.StatusMoved || r.Status == domain.StatusRemoved) {
+			managed[r.ManagedBy] = append(managed[r.ManagedBy], r.SkillName)
+		}
+
+		if r.Status == domain.StatusRemoved && r.ManagedBy == "" {
 			removed = append(removed, r.SkillName)
 		}
 
@@ -277,6 +290,10 @@ func printHints(w io.Writer, results []updateResult, dir string) {
 
 	if len(removed) > 0 {
 		fmt.Fprintf(w, "hint: 上流で削除されたスキルは skolar remove %s --dir %s で削除できます\n", strings.Join(removed, " "), dir)
+	}
+
+	for _, tool := range slices.Sorted(maps.Keys(managed)) {
+		fmt.Fprintf(w, "hint: %s は %s が管理しているので skolar update は適用しません。%s update で更新してください\n", strings.Join(managed[tool], " "), tool, tool)
 	}
 
 	if reinstall != "" {

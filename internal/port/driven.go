@@ -13,6 +13,13 @@ type RecordReader interface {
 	Load(ctx context.Context) ([]domain.Record, error)
 }
 
+// ManagedReader はほかのツールが管理する記録を読む。skolar はその記録のスキルを追加、更新、削除しない
+type ManagedReader interface {
+	RecordReader
+	// ManagedBy は記録を管理するツールの名前を返す
+	ManagedBy() string
+}
+
 // RecordWriter はインストールの記録を書く
 type RecordWriter interface {
 	RecordReader

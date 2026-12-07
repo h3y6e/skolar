@@ -41,6 +41,12 @@ skolar はインストールしたスキルの取得元を記録し、update や
 - 通常は各スキルの `SKILL.md` に `gh skill` と同じ形式のメタデータとして書き込む
 - `skills-lock.json` のあるプロジェクトの `.agents/skills` では、vercel-labs/skills と同じロックファイルに書き込む
 
+[microsoft/apm](https://github.com/microsoft/apm) が `apm.lock.yaml` に記録したスキルは読むだけで、`apm.yml` と `apm.lock.yaml` は書き換えない。
+
+- list と verify は、`-d` のディレクトリに配置されたスキルを扱う。verify は記録されたファイルのハッシュとオフラインで照合する
+- update は上流の変更を報告するが、適用はしない。更新には `apm update` を使う
+- add と remove は、apm が管理するスキルを拒否する
+
 ## 他のツールとの併用
 
 ### 互換性
