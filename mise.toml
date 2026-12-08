@@ -3,7 +3,7 @@ apm = "0.39.4"
 gh = "2.103.3"
 go = "1.27.4"
 golangci-lint = "2.15.0"
-node = "26.13.0"
+node = "26.14.0"
 "npm:skills" = "1.10.0"
 usage = "7.2.0"
 
