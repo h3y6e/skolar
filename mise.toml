@@ -5,7 +5,7 @@ go = "1.27.4"
 golangci-lint = "2.15.0"
 node = "26.13.0"
 "npm:skills" = "1.10.0"
-usage = "7.2.0"
+usage = "7.5.0"
 
 [tasks.build]
 run = 'go build -o skolar .'
