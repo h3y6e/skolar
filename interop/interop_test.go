@@ -58,6 +58,7 @@ func TestMain(m *testing.M) {
 		{"skolar", 0, []string{"git", "rev-parse", "--short", "HEAD"}},
 		{"skills", 0, []string{"skills", "--version"}},
 		{"gh", 2, []string{"gh", "--version"}},
+		{"apm", 6, []string{"apm", "--version"}},
 	} {
 		out, err := exec.CommandContext(context.Background(), v.argv[0], v.argv[1:]...).Output()
 		if err != nil {

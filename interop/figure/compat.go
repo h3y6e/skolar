@@ -33,6 +33,7 @@ var suites = map[string]suite{
 	"TestGhFormat":                {tool: 1},
 	"TestGhUndiscoverableLayouts": {tool: 1, gap: true},
 	"TestRecordChoice":            {tool: skolarOnly},
+	"TestApmFormat":               {tool: skolarOnly},
 }
 
 type tool struct {
