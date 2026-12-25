@@ -4,7 +4,7 @@ gh = "2.103.3"
 go = "1.27.5"
 golangci-lint = "2.15.0"
 node = "26.15.1"
-"npm:skills" = "1.10.0"
+"npm:skills" = "1.12.2"
 usage = "7.5.0"
 
 [tasks.build]

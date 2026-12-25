@@ -210,10 +210,10 @@ checksum = "sha256:d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37d
 url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip"
 
 [[tools."npm:skills"]]
-version = "1.10.0"
-aube = { path = ".mise/locks/npm-skills/1.10.0", digest = "sha256:e016e2b95e97cfa50cc4acb418faca71ccf8764fce60d6295541132208c73549" }
+version = "1.12.2"
+aube = { path = ".mise/locks/npm-skills/1.12.2", digest = "sha256:c8bff7ff7fa338b078573d7b37dbbcdeb32189fbf639ddd8f364850b27218967" }
 backend = "npm:skills"
-specifiers = ["1.10.0"]
+specifiers = ["1.12.2"]
 
 [tools."npm:skills".provenance]
 repository = "github.com/vercel-labs/skills"
