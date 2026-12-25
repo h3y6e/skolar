@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" height="330" role="img" aria-labelledby="t d">
   <title id="t">インストール済みスキルの更新時間</title>
-  <desc id="d">2 回目以降: skolar 0.28 s · skills 0.61 s。linux/amd64 · AMD EPYC 7763 64-Core Processor                 上で skolar 85eb01b · skills 1.7.1 · gh skill 2.102.0 を使い、5 回実行した実時間の中央値。初回は空のキャッシュから、2 回目以降は初回が埋めたキャッシュから始める。
-skills-lock.json プロジェクトへのインストール、skolar: 2 回目以降 0.31 s、初回 0.78 s
-skills-lock.json プロジェクトへのインストール、skills: 2 回目以降 0.78 s、初回 0.77 s
-gh skill ディレクトリへのインストール、skolar: 2 回目以降 0.30 s、初回 0.72 s
-gh skill ディレクトリへのインストール、gh skill: 2 回目以降 2.22 s、初回 2.18 s
-skills-lock.json プロジェクトの更新、skolar: 2 回目以降 0.28 s、初回 0.73 s
-skills-lock.json プロジェクトの更新、skills: 2 回目以降 0.61 s、初回 0.70 s
-gh skill ディレクトリの更新、skolar: 2 回目以降 0.29 s、初回 0.73 s
-gh skill ディレクトリの更新、gh skill: 2 回目以降 0.97 s、初回 0.81 s
+  <desc id="d">2 回目以降: skolar 0.46 s · gh skill 0.67 s。linux/amd64 · AMD EPYC 7763 64-Core Processor                 上で skolar 410f08a · skills 1.10.0 · gh skill 2.103.3 を使い、5 回実行した実時間の中央値。初回は空のキャッシュから、2 回目以降は初回が埋めたキャッシュから始める。
+skills-lock.json プロジェクトへのインストール、skolar: 2 回目以降 0.19 s、初回 0.54 s
+skills-lock.json プロジェクトへのインストール、skills: 2 回目以降 0.92 s、初回 0.67 s
+gh skill ディレクトリへのインストール、skolar: 2 回目以降 0.50 s、初回 0.72 s
+gh skill ディレクトリへのインストール、gh skill: 2 回目以降 1.90 s、初回 1.88 s
+skills-lock.json プロジェクトの更新、skolar: 2 回目以降 0.19 s、初回 0.52 s
+skills-lock.json プロジェクトの更新、skills: 2 回目以降 0.66 s、初回 0.55 s
+gh skill ディレクトリの更新、skolar: 2 回目以降 0.46 s、初回 0.80 s
+gh skill ディレクトリの更新、gh skill: 2 回目以降 0.67 s、初回 0.58 s
 </desc>
   <style>
     text { white-space: pre; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif; font-size: 13px; fill: #57575a; }
@@ -38,31 +38,31 @@ gh skill ディレクトリの更新、gh skill: 2 回目以降 0.97 s、初回 
     }
   </style>
   <rect class="card" x=".5" y=".5" width="899" height="329"/>
-  <text class="corner" x="34" y="44">skolar 85eb01b · skills 1.7.1 · gh skill 2.102.0</text>
+  <text class="corner" x="34" y="44">skolar 410f08a · skills 1.10.0 · gh skill 2.103.3</text>
   <text class="corner" x="806" y="44" text-anchor="end">2 回目以降</text>
   <text class="corner" x="866" y="44" text-anchor="end">初回</text>
   <text class="h" x="34" y="84">skills-lock.json プロジェクトの更新</text>
   <text class="mono" x="34" y="108">skolar</text>
-  <rect class="band" x="200" y="98" width="379" height="12" rx="3"/>
-  <rect class="skolar" x="200" y="98" width="147" height="12" rx="3"/>
-  <text class="mono value" x="806" y="108" text-anchor="end">0.28 s</text>
-  <text class="mono muted" x="866" y="108" text-anchor="end">0.73 s</text>
+  <rect class="band" x="200" y="98" width="272" height="12" rx="3"/>
+  <rect class="skolar" x="200" y="98" width="97" height="12" rx="3"/>
+  <text class="mono value" x="806" y="108" text-anchor="end">0.19 s</text>
+  <text class="mono muted" x="866" y="108" text-anchor="end">0.52 s</text>
   <text class="mono" x="34" y="134">skills</text>
-  <rect class="band" x="200" y="124" width="365" height="12" rx="3"/>
-  <rect class="other" x="200" y="124" width="319" height="12" rx="3"/>
-  <text class="mono" x="806" y="134" text-anchor="end">0.61 s</text>
-  <text class="mono muted" x="866" y="134" text-anchor="end">0.70 s</text>
+  <rect class="band" x="200" y="124" width="285" height="12" rx="3"/>
+  <rect class="other" x="200" y="124" width="345" height="12" rx="3"/>
+  <text class="mono" x="806" y="134" text-anchor="end">0.66 s</text>
+  <text class="mono muted" x="866" y="134" text-anchor="end">0.55 s</text>
   <text class="h" x="34" y="168">gh skill ディレクトリの更新</text>
   <text class="mono" x="34" y="192">skolar</text>
-  <rect class="band" x="200" y="182" width="381" height="12" rx="3"/>
-  <rect class="skolar" x="200" y="182" width="150" height="12" rx="3"/>
-  <text class="mono value" x="806" y="192" text-anchor="end">0.29 s</text>
-  <text class="mono muted" x="866" y="192" text-anchor="end">0.73 s</text>
+  <rect class="band" x="200" y="182" width="415" height="12" rx="3"/>
+  <rect class="skolar" x="200" y="182" width="241" height="12" rx="3"/>
+  <text class="mono value" x="806" y="192" text-anchor="end">0.46 s</text>
+  <text class="mono muted" x="866" y="192" text-anchor="end">0.80 s</text>
   <text class="mono" x="34" y="218">gh skill</text>
-  <rect class="band" x="200" y="208" width="422" height="12" rx="3"/>
-  <rect class="other" x="200" y="208" width="503" height="12" rx="3"/>
-  <text class="mono" x="806" y="218" text-anchor="end">0.97 s</text>
-  <text class="mono muted" x="866" y="218" text-anchor="end">0.81 s</text>
+  <rect class="band" x="200" y="208" width="303" height="12" rx="3"/>
+  <rect class="other" x="200" y="208" width="349" height="12" rx="3"/>
+  <text class="mono" x="806" y="218" text-anchor="end">0.67 s</text>
+  <text class="mono muted" x="866" y="218" text-anchor="end">0.58 s</text>
   <line class="rule" x1="200" x2="720" y1="252" y2="252"/>
   <path class="rule" d="M 200 252 V 260"/><text class="mono muted" x="200" y="274" text-anchor="middle">0.0 s</text>
   <path class="rule" d="M 252 252 V 256"/>
