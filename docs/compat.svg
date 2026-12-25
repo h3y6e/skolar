@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 384" width="900" height="384" role="img" aria-labelledby="t d">
-  <title id="t">skolar と vercel-labs/skills・gh skill の互換性</title>
-  <desc id="d">10 件合格 · gh skill に 2 件の制約 (skolar 85eb01b · skills 1.7.1 · gh skill 2.102.0)。
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 544" width="900" height="544" role="img" aria-labelledby="t d">
+  <title id="t">skolar と vercel-labs/skills・gh skill・apm の互換性</title>
+  <desc id="d">15 件合格 · gh skill に 2 件の制約 (skolar b115ba4 · skills 1.10.0 · gh skill 2.103.3 · apm 0.39.4)。
 skills、検出 (合格): vercel がスキルをインストールした状態で、skolar は最新と報告して update は何も変更しない
 gh skill、検出 (合格): gh がスキルをインストールした状態で、skolar は最新と報告して update は何も変更しない
 skills、skillPath なしの検出 (合格): ロックエントリに skillPath がなくても、skolar は vercel がインストールした全スキルを見つける
@@ -8,11 +8,16 @@ skills、移動の追跡 (合格): skillPath が上流になくなったとき�
 gh skill、移動の追跡 (合格): github-path が上流になくなったとき、skolar は移動を報告して update は gh がインストールするファイルに戻す
 skills、インストール (合格): ロックファイルのあるプロジェクトに vercel と同じスキルを skolar がインストールすると、ファイルとロックエントリが一致して vercel update は何も変更しない
 gh skill、インストール (合格): ロックファイルなしで skolar がインストールすると、ファイルは gh のインストールと一致して gh update は何も変更しない
+skills、交互の操作 (合格): vercel と skolar が同じプロジェクトで update、remove、add、install を交互に行うと、ロックファイルとファイルは vercel だけで操作したプロジェクトと一致する
 gh skill、更新 (合格): 固定なしのインストールが最新リリースより古いとき、skolar update は gh update と同じファイルになる
 gh skill、引き渡し (合格): skolar が gh のインストールを更新し上流が変わらないとき、gh update は何も変更しない
 gh skill、再インストール (合格): skolar が更新したスキルを gh が再インストールすると、ファイルは新規の gh インストールと一致する
 gh skill、検出不能なパス (制約): skolar が root-skill を gh 形式で記録すると、メタデータは実際のパスを保持して gh が . を検出できるようになるまで gh update は古いインストールに触れない
 gh skill、検出不能なパス (制約): skolar が theta を gh 形式で記録すると、メタデータは実際のパスを保持して gh が extras/theta を検出できるようになるまで gh update は古いインストールに触れない
+apm、一覧 (合格): apm が複数のターゲットに配置したスキルを、どのディレクトリでも apm.lock.yaml の依存として一覧表示する
+apm、更新の確認 (合格): 上流が進んだスキルを apm の管理として報告し、適用せずに apm update を案内する
+apm、追加と削除 (合格): apm が管理するスキルを拒否し、apm.yml も apm.lock.yaml もスキルも変えない
+apm、検証 (合格): 配置したファイルの変更を記録したハッシュでオフラインに検出し、ほかのターゲットは検証済みのままにする
 </desc>
   <style>
     text { white-space: pre; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif; font-size: 13px; fill: #57575a; }
@@ -45,43 +50,77 @@ gh skill、検出不能なパス (制約): skolar が theta を gh 形式で記�
       .none + .glyph { fill: #6e6e6e; }
     }
   </style>
-  <rect class="card" x=".5" y=".5" width="899" height="383"/>
-  <text class="corner" x="34" y="44">skolar 85eb01b · skills 1.7.1 · gh skill 2.102.0</text>
-  <text class="h" x="600" y="44" text-anchor="middle">skills</text>
-  <text class="h" x="760" y="44" text-anchor="middle">gh skill</text>
+  <rect class="card" x=".5" y=".5" width="899" height="543"/>
+  <text class="corner" x="34" y="44">skolar b115ba4 · skills 1.10.0 · gh skill 2.103.3 · apm 0.39.4</text>
+  <text class="h" x="580" y="44" text-anchor="middle">skills</text>
+  <text class="h" x="700" y="44" text-anchor="middle">gh skill</text>
+  <text class="h" x="820" y="44" text-anchor="middle">apm</text>
   <line class="rule" x1="34" x2="866" y1="68" y2="68"/>
   <text x="34" y="88">検出</text>
-  <g><title>skills、検出: 合格</title><rect class="pass" x="592" y="76" width="16" height="16" rx="4"/><text class="glyph" x="600" y="88" text-anchor="middle">✓</text></g>
-  <g><title>gh skill、検出: 合格</title><rect class="pass" x="752" y="76" width="16" height="16" rx="4"/><text class="glyph" x="760" y="88" text-anchor="middle">✓</text></g>
+  <g><title>skills、検出: 合格</title><rect class="pass" x="572" y="76" width="16" height="16" rx="4"/><text class="glyph" x="580" y="88" text-anchor="middle">✓</text></g>
+  <g><title>gh skill、検出: 合格</title><rect class="pass" x="692" y="76" width="16" height="16" rx="4"/><text class="glyph" x="700" y="88" text-anchor="middle">✓</text></g>
+  <g><title>apm、検出: 対象外</title><rect class="none" x="812" y="76" width="16" height="16" rx="4"/><text class="glyph" x="820" y="88" text-anchor="middle">–</text></g>
   <line class="rule" x1="34" x2="866" y1="100" y2="100"/>
   <text x="34" y="120">skillPath なしの検出</text>
-  <g><title>skills、skillPath なしの検出: 合格</title><rect class="pass" x="592" y="108" width="16" height="16" rx="4"/><text class="glyph" x="600" y="120" text-anchor="middle">✓</text></g>
-  <g><title>gh skill、skillPath なしの検出: 対象外</title><rect class="none" x="752" y="108" width="16" height="16" rx="4"/><text class="glyph" x="760" y="120" text-anchor="middle">–</text></g>
+  <g><title>skills、skillPath なしの検出: 合格</title><rect class="pass" x="572" y="108" width="16" height="16" rx="4"/><text class="glyph" x="580" y="120" text-anchor="middle">✓</text></g>
+  <g><title>gh skill、skillPath なしの検出: 対象外</title><rect class="none" x="692" y="108" width="16" height="16" rx="4"/><text class="glyph" x="700" y="120" text-anchor="middle">–</text></g>
+  <g><title>apm、skillPath なしの検出: 対象外</title><rect class="none" x="812" y="108" width="16" height="16" rx="4"/><text class="glyph" x="820" y="120" text-anchor="middle">–</text></g>
   <line class="rule" x1="34" x2="866" y1="132" y2="132"/>
   <text x="34" y="152">移動の追跡</text>
-  <g><title>skills、移動の追跡: 合格</title><rect class="pass" x="592" y="140" width="16" height="16" rx="4"/><text class="glyph" x="600" y="152" text-anchor="middle">✓</text></g>
-  <g><title>gh skill、移動の追跡: 合格</title><rect class="pass" x="752" y="140" width="16" height="16" rx="4"/><text class="glyph" x="760" y="152" text-anchor="middle">✓</text></g>
+  <g><title>skills、移動の追跡: 合格</title><rect class="pass" x="572" y="140" width="16" height="16" rx="4"/><text class="glyph" x="580" y="152" text-anchor="middle">✓</text></g>
+  <g><title>gh skill、移動の追跡: 合格</title><rect class="pass" x="692" y="140" width="16" height="16" rx="4"/><text class="glyph" x="700" y="152" text-anchor="middle">✓</text></g>
+  <g><title>apm、移動の追跡: 対象外</title><rect class="none" x="812" y="140" width="16" height="16" rx="4"/><text class="glyph" x="820" y="152" text-anchor="middle">–</text></g>
   <line class="rule" x1="34" x2="866" y1="164" y2="164"/>
   <text x="34" y="184">インストール</text>
-  <g><title>skills、インストール: 合格</title><rect class="pass" x="592" y="172" width="16" height="16" rx="4"/><text class="glyph" x="600" y="184" text-anchor="middle">✓</text></g>
-  <g><title>gh skill、インストール: 合格</title><rect class="pass" x="752" y="172" width="16" height="16" rx="4"/><text class="glyph" x="760" y="184" text-anchor="middle">✓</text></g>
+  <g><title>skills、インストール: 合格</title><rect class="pass" x="572" y="172" width="16" height="16" rx="4"/><text class="glyph" x="580" y="184" text-anchor="middle">✓</text></g>
+  <g><title>gh skill、インストール: 合格</title><rect class="pass" x="692" y="172" width="16" height="16" rx="4"/><text class="glyph" x="700" y="184" text-anchor="middle">✓</text></g>
+  <g><title>apm、インストール: 対象外</title><rect class="none" x="812" y="172" width="16" height="16" rx="4"/><text class="glyph" x="820" y="184" text-anchor="middle">–</text></g>
   <line class="rule" x1="34" x2="866" y1="196" y2="196"/>
-  <text x="34" y="216">更新</text>
-  <g><title>skills、更新: 対象外</title><rect class="none" x="592" y="204" width="16" height="16" rx="4"/><text class="glyph" x="600" y="216" text-anchor="middle">–</text></g>
-  <g><title>gh skill、更新: 合格</title><rect class="pass" x="752" y="204" width="16" height="16" rx="4"/><text class="glyph" x="760" y="216" text-anchor="middle">✓</text></g>
+  <text x="34" y="216">交互の操作</text>
+  <g><title>skills、交互の操作: 合格</title><rect class="pass" x="572" y="204" width="16" height="16" rx="4"/><text class="glyph" x="580" y="216" text-anchor="middle">✓</text></g>
+  <g><title>gh skill、交互の操作: 対象外</title><rect class="none" x="692" y="204" width="16" height="16" rx="4"/><text class="glyph" x="700" y="216" text-anchor="middle">–</text></g>
+  <g><title>apm、交互の操作: 対象外</title><rect class="none" x="812" y="204" width="16" height="16" rx="4"/><text class="glyph" x="820" y="216" text-anchor="middle">–</text></g>
   <line class="rule" x1="34" x2="866" y1="228" y2="228"/>
-  <text x="34" y="248">引き渡し</text>
-  <g><title>skills、引き渡し: 対象外</title><rect class="none" x="592" y="236" width="16" height="16" rx="4"/><text class="glyph" x="600" y="248" text-anchor="middle">–</text></g>
-  <g><title>gh skill、引き渡し: 合格</title><rect class="pass" x="752" y="236" width="16" height="16" rx="4"/><text class="glyph" x="760" y="248" text-anchor="middle">✓</text></g>
+  <text x="34" y="248">更新</text>
+  <g><title>skills、更新: 対象外</title><rect class="none" x="572" y="236" width="16" height="16" rx="4"/><text class="glyph" x="580" y="248" text-anchor="middle">–</text></g>
+  <g><title>gh skill、更新: 合格</title><rect class="pass" x="692" y="236" width="16" height="16" rx="4"/><text class="glyph" x="700" y="248" text-anchor="middle">✓</text></g>
+  <g><title>apm、更新: 対象外</title><rect class="none" x="812" y="236" width="16" height="16" rx="4"/><text class="glyph" x="820" y="248" text-anchor="middle">–</text></g>
   <line class="rule" x1="34" x2="866" y1="260" y2="260"/>
-  <text x="34" y="280">再インストール</text>
-  <g><title>skills、再インストール: 対象外</title><rect class="none" x="592" y="268" width="16" height="16" rx="4"/><text class="glyph" x="600" y="280" text-anchor="middle">–</text></g>
-  <g><title>gh skill、再インストール: 合格</title><rect class="pass" x="752" y="268" width="16" height="16" rx="4"/><text class="glyph" x="760" y="280" text-anchor="middle">✓</text></g>
+  <text x="34" y="280">引き渡し</text>
+  <g><title>skills、引き渡し: 対象外</title><rect class="none" x="572" y="268" width="16" height="16" rx="4"/><text class="glyph" x="580" y="280" text-anchor="middle">–</text></g>
+  <g><title>gh skill、引き渡し: 合格</title><rect class="pass" x="692" y="268" width="16" height="16" rx="4"/><text class="glyph" x="700" y="280" text-anchor="middle">✓</text></g>
+  <g><title>apm、引き渡し: 対象外</title><rect class="none" x="812" y="268" width="16" height="16" rx="4"/><text class="glyph" x="820" y="280" text-anchor="middle">–</text></g>
   <line class="rule" x1="34" x2="866" y1="292" y2="292"/>
-  <text x="34" y="312">検出不能なパス</text>
-  <g><title>skills、検出不能なパス: 対象外</title><rect class="none" x="592" y="300" width="16" height="16" rx="4"/><text class="glyph" x="600" y="312" text-anchor="middle">–</text></g>
-  <g><title>gh skill、検出不能なパス: 制約</title><rect class="gap" x="752" y="300" width="16" height="16" rx="4"/><text class="glyph" x="760" y="312" text-anchor="middle">!</text></g>
-  <g transform="translate(34 360)">
+  <text x="34" y="312">再インストール</text>
+  <g><title>skills、再インストール: 対象外</title><rect class="none" x="572" y="300" width="16" height="16" rx="4"/><text class="glyph" x="580" y="312" text-anchor="middle">–</text></g>
+  <g><title>gh skill、再インストール: 合格</title><rect class="pass" x="692" y="300" width="16" height="16" rx="4"/><text class="glyph" x="700" y="312" text-anchor="middle">✓</text></g>
+  <g><title>apm、再インストール: 対象外</title><rect class="none" x="812" y="300" width="16" height="16" rx="4"/><text class="glyph" x="820" y="312" text-anchor="middle">–</text></g>
+  <line class="rule" x1="34" x2="866" y1="324" y2="324"/>
+  <text x="34" y="344">検出不能なパス</text>
+  <g><title>skills、検出不能なパス: 対象外</title><rect class="none" x="572" y="332" width="16" height="16" rx="4"/><text class="glyph" x="580" y="344" text-anchor="middle">–</text></g>
+  <g><title>gh skill、検出不能なパス: 制約</title><rect class="gap" x="692" y="332" width="16" height="16" rx="4"/><text class="glyph" x="700" y="344" text-anchor="middle">!</text></g>
+  <g><title>apm、検出不能なパス: 対象外</title><rect class="none" x="812" y="332" width="16" height="16" rx="4"/><text class="glyph" x="820" y="344" text-anchor="middle">–</text></g>
+  <line class="rule" x1="34" x2="866" y1="356" y2="356"/>
+  <text x="34" y="376">一覧</text>
+  <g><title>skills、一覧: 対象外</title><rect class="none" x="572" y="364" width="16" height="16" rx="4"/><text class="glyph" x="580" y="376" text-anchor="middle">–</text></g>
+  <g><title>gh skill、一覧: 対象外</title><rect class="none" x="692" y="364" width="16" height="16" rx="4"/><text class="glyph" x="700" y="376" text-anchor="middle">–</text></g>
+  <g><title>apm、一覧: 合格</title><rect class="pass" x="812" y="364" width="16" height="16" rx="4"/><text class="glyph" x="820" y="376" text-anchor="middle">✓</text></g>
+  <line class="rule" x1="34" x2="866" y1="388" y2="388"/>
+  <text x="34" y="408">更新の確認</text>
+  <g><title>skills、更新の確認: 対象外</title><rect class="none" x="572" y="396" width="16" height="16" rx="4"/><text class="glyph" x="580" y="408" text-anchor="middle">–</text></g>
+  <g><title>gh skill、更新の確認: 対象外</title><rect class="none" x="692" y="396" width="16" height="16" rx="4"/><text class="glyph" x="700" y="408" text-anchor="middle">–</text></g>
+  <g><title>apm、更新の確認: 合格</title><rect class="pass" x="812" y="396" width="16" height="16" rx="4"/><text class="glyph" x="820" y="408" text-anchor="middle">✓</text></g>
+  <line class="rule" x1="34" x2="866" y1="420" y2="420"/>
+  <text x="34" y="440">追加と削除</text>
+  <g><title>skills、追加と削除: 対象外</title><rect class="none" x="572" y="428" width="16" height="16" rx="4"/><text class="glyph" x="580" y="440" text-anchor="middle">–</text></g>
+  <g><title>gh skill、追加と削除: 対象外</title><rect class="none" x="692" y="428" width="16" height="16" rx="4"/><text class="glyph" x="700" y="440" text-anchor="middle">–</text></g>
+  <g><title>apm、追加と削除: 合格</title><rect class="pass" x="812" y="428" width="16" height="16" rx="4"/><text class="glyph" x="820" y="440" text-anchor="middle">✓</text></g>
+  <line class="rule" x1="34" x2="866" y1="452" y2="452"/>
+  <text x="34" y="472">検証</text>
+  <g><title>skills、検証: 対象外</title><rect class="none" x="572" y="460" width="16" height="16" rx="4"/><text class="glyph" x="580" y="472" text-anchor="middle">–</text></g>
+  <g><title>gh skill、検証: 対象外</title><rect class="none" x="692" y="460" width="16" height="16" rx="4"/><text class="glyph" x="700" y="472" text-anchor="middle">–</text></g>
+  <g><title>apm、検証: 合格</title><rect class="pass" x="812" y="460" width="16" height="16" rx="4"/><text class="glyph" x="820" y="472" text-anchor="middle">✓</text></g>
+  <g transform="translate(34 520)">
     <rect class="pass" width="12" height="12" rx="3" y="-10"/><text class="corner" x="18">合格</text>
     <rect class="gap" width="12" height="12" rx="3" y="-10" x="60"/><text class="corner" x="78">ツール側の制約</text>
     <rect class="fail" width="12" height="12" rx="3" y="-10" x="180"/><text class="corner" x="198">失敗</text>
