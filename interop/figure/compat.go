@@ -30,6 +30,7 @@ const skolarOnly = -1
 
 var suites = map[string]suite{
 	"TestVercelFormat":            {tool: 0},
+	"TestVercelAlternating":       {tool: 0},
 	"TestGhFormat":                {tool: 1},
 	"TestGhUndiscoverableLayouts": {tool: 1, gap: true},
 	"TestRecordChoice":            {tool: skolarOnly},
