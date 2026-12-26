@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/h3y6e/skolar/internal/domain"
 	"github.com/h3y6e/skolar/internal/port"
