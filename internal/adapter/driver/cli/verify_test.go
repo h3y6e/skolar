@@ -132,8 +132,8 @@ func TestVerifyGhMetadata(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		withRepoID := strings.Replace(string(data), "    github-tree-sha:", "    github-repo-id: \"1158650377\"\n    github-tree-sha:", 1)
-		if err := os.WriteFile(skillMD, []byte(withRepoID), 0o644); err != nil {
+		withUnknownKey := strings.Replace(string(data), "    github-tree-sha:", "    github-source: x\n    github-tree-sha:", 1)
+		if err := os.WriteFile(skillMD, []byte(withUnknownKey), 0o644); err != nil {
 			t.Fatal(err)
 		}
 
