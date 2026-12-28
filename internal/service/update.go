@@ -277,6 +277,11 @@ func resolve(c domain.UpdateCandidate, r owned, snap domain.Snapshot, upstream [
 		return c
 	}
 
+	if c.Record.Source.ID, err = snap.ID(); err != nil {
+		c.Status, c.Reason = domain.StatusCheckFailed, fmt.Sprintf("%s のリポジトリ ID の取得: %v", r.Source.Repo, err)
+		return c
+	}
+
 	c.Record.Integrity = latest
 	c.Record.Source.Path, c.Record.Source.Commit, c.Record.Source.Resolved = up.Path, snap.Commit, snap.Ref
 

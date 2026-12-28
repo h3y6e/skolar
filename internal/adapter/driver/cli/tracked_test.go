@@ -40,13 +40,14 @@ func stubGitHubTransport(t *testing.T, canonical, bareURL, release string) {
 	t.Helper()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/repos/"+canonical+"/releases/latest" || release == "" {
+		switch {
+		case r.URL.Path == "/repos/"+canonical:
+			_ = json.NewEncoder(w).Encode(map[string]int{"id": 1})
+		case r.URL.Path == "/repos/"+canonical+"/releases/latest" && release != "":
+			_ = json.NewEncoder(w).Encode(map[string]string{"tag_name": release})
+		default:
 			http.NotFound(w, r)
-
-			return
 		}
-
-		_ = json.NewEncoder(w).Encode(map[string]string{"tag_name": release})
 	}))
 	t.Cleanup(srv.Close)
 
@@ -124,7 +125,7 @@ func TestAddTrackedMode(t *testing.T) {
 			t.Errorf("Ref = %q, want %q (latest release)", meta.Ref, "refs/tags/v2.0.0")
 		}
 
-		if meta.TreeSHA == "" || meta.Path != "skills/alpha" || meta.Pinned != "" {
+		if meta.TreeSHA == "" || meta.Path != "skills/alpha" || meta.Pinned != "" || meta.RepoID != "1" {
 			t.Errorf("unexpected metadata: %+v", meta)
 		}
 
@@ -520,6 +521,19 @@ func TestUpdateRepoID(t *testing.T) {
 
 		if after, _ := os.ReadFile(skillMD); string(after) != string(before) {
 			t.Errorf("SKILL.md changed:\n%s", after)
+		}
+	})
+
+	t.Run("github-repo-id が記録されていないとき、更新は現在のリポジトリの ID を記録する", func(t *testing.T) {
+		// Arrange
+		skillsDir, _ := setup(t, "", "2")
+
+		// Act
+		_, err := runSkills(t, "update", "-y", "-d", skillsDir)
+
+		// Assert
+		if meta := readMetadata(t, skillsDir, "alpha"); err != nil || meta.RepoID != "2" {
+			t.Errorf("update = %v, metadata = %+v, want github-repo-id 2", err, meta)
 		}
 	})
 

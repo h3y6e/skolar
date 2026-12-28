@@ -73,6 +73,12 @@ func (s *Service) Add(ctx context.Context, req port.AddRequest) error {
 }
 
 func newRecords(w port.RecordWriter, snap domain.Snapshot, src domain.Source, discovered []domain.DiscoveredSkill) (map[string]fs.FS, []domain.Record, error) {
+	id, err := snap.ID()
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s のリポジトリ ID の取得: %w", src.Repo, err)
+	}
+
+	src.ID = id
 	srcs := map[string]fs.FS{}
 	records := make([]domain.Record, len(discovered))
 
