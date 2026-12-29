@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 544" width="900" height="544" role="img" aria-labelledby="t d">
   <title id="t">skolar と vercel-labs/skills・gh skill・apm の互換性</title>
-  <desc id="d">15 件合格 · gh skill に 2 件の制約 (skolar b115ba4 · skills 1.10.0 · gh skill 2.103.3 · apm 0.39.4)。
+  <desc id="d">15 件合格 · gh skill に 2 件の制約 (skolar aaaf0c8 · skills 1.10.0 · gh skill 2.108.0 · apm 0.39.4)。
 skills、検出 (合格): vercel がスキルをインストールした状態で、skolar は最新と報告して update は何も変更しない
 gh skill、検出 (合格): gh がスキルをインストールした状態で、skolar は最新と報告して update は何も変更しない
 skills、skillPath なしの検出 (合格): ロックエントリに skillPath がなくても、skolar は vercel がインストールした全スキルを見つける
@@ -51,7 +51,7 @@ apm、検証 (合格): 配置したファイルの変更を記録したハッシ
     }
   </style>
   <rect class="card" x=".5" y=".5" width="899" height="543"/>
-  <text class="corner" x="34" y="44">skolar b115ba4 · skills 1.10.0 · gh skill 2.103.3 · apm 0.39.4</text>
+  <text class="corner" x="34" y="44">skolar aaaf0c8 · skills 1.10.0 · gh skill 2.108.0 · apm 0.39.4</text>
   <text class="h" x="580" y="44" text-anchor="middle">skills</text>
   <text class="h" x="700" y="44" text-anchor="middle">gh skill</text>
   <text class="h" x="820" y="44" text-anchor="middle">apm</text>
