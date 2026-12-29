@@ -92,7 +92,7 @@ func (v versions) add(line string) bool {
 func (v versions) line() (string, error) {
 	var parts []string
 
-	for _, tool := range []string{"skolar", "skills", "gh"} {
+	for _, tool := range []string{"skolar", "skills", "gh", "apm"} {
 		version, ok := v[tool]
 		if !ok {
 			return "", fmt.Errorf("入力に %s のバージョンがありません", tool)

@@ -134,4 +134,25 @@ func BenchmarkUpdate(b *testing.B) {
 			ghUpdate(b, home, dir, "--all")
 		}},
 	)
+
+	compare(b, "apm",
+		func(b *testing.B) string {
+			b.Helper()
+
+			project := b.TempDir()
+			apmInstall(b, project, fixtureRepo, "agent-skills")
+
+			return project
+		},
+		contender{"skolar", func(b *testing.B, home, dir string) {
+			b.Helper()
+
+			runIn(b, home, dir, skolar, "update", "-y")
+		}},
+		contender{"apm", func(b *testing.B, home, dir string) {
+			b.Helper()
+
+			runIn(b, home, dir, "apm", "update", "--yes")
+		}},
+	)
 }

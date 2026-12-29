@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -34,7 +36,7 @@ var suites = map[string]suite{
 	"TestGhFormat":                {tool: 1},
 	"TestGhUndiscoverableLayouts": {tool: 1, gap: true},
 	"TestRecordChoice":            {tool: skolarOnly},
-	"TestApmFormat":               {tool: skolarOnly},
+	"TestApmFormat":               {tool: 2},
 }
 
 type tool struct {
@@ -42,9 +44,10 @@ type tool struct {
 	X    int
 }
 
-var tools = [2]tool{
-	{Name: "skills", X: 600},
-	{Name: "gh skill", X: 760},
+var tools = []tool{
+	{Name: "skills", X: 580},
+	{Name: "gh skill", X: 700},
+	{Name: "apm", X: 820},
 }
 
 type outcome struct {
@@ -60,11 +63,11 @@ type cell struct {
 type row struct {
 	Label string
 	Y     int
-	Cells [2]cell
+	Cells []cell
 }
 
 type compat struct {
-	Tools    [2]tool
+	Tools    []tool
 	Rows     []row
 	Card     int
 	Readout  string
@@ -134,7 +137,7 @@ func (c *compat) record(e event) error {
 	if !ok {
 		i = len(c.Rows)
 		c.index[label] = i
-		c.Rows = append(c.Rows, row{Label: label})
+		c.Rows = append(c.Rows, row{Label: label, Cells: make([]cell, len(c.Tools))})
 	}
 
 	got := pass
@@ -153,7 +156,13 @@ func (c *compat) record(e event) error {
 	return nil
 }
 
+func (r row) firstColumn() int {
+	return slices.IndexFunc(r.Cells, func(cl cell) bool { return cl.Status != uncovered })
+}
+
 func (c *compat) layout() {
+	slices.SortStableFunc(c.Rows, func(a, b row) int { return cmp.Compare(a.firstColumn(), b.firstColumn()) })
+
 	for i := range c.Rows {
 		c.Rows[i].Y = 84 + i*32
 	}
@@ -162,7 +171,7 @@ func (c *compat) layout() {
 
 	var counts [4]int
 
-	var gaps [2]int
+	gaps := make([]int, len(c.Tools))
 
 	for _, r := range c.Rows {
 		for ti, cl := range r.Cells {

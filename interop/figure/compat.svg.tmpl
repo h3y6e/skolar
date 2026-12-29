@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 {{.Card}}" width="900" height="{{.Card}}" role="img" aria-labelledby="t d">
-  <title id="t">skolar と vercel-labs/skills・gh skill の互換性</title>
+  <title id="t">skolar と vercel-labs/skills・gh skill・apm の互換性</title>
   <desc id="d">{{.Readout}} ({{.Versions}})。{{range .Rows}}{{$label := .Label}}{{range $i, $c := .Cells}}{{range $c.Cases}}
 {{(index $.Tools $i).Name}}、{{$label}} ({{.Status}}): {{html .Sentence}}{{end}}{{end}}{{end}}
 </desc>
